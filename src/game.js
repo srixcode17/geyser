@@ -1,3 +1,5 @@
+import { Renderer } from './renderer.js';
+
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
@@ -9,6 +11,7 @@ export class Game {
   constructor() {
     this.state = GAME_STATES.MENU;
     this.elapsedTime = 0;
+    this.renderer = new Renderer();
   }
 
   setState(nextState) {
@@ -36,10 +39,7 @@ export class Game {
   }
 
   render(ctx, width, height) {
-    ctx.fillStyle = '#12100e';
-    ctx.fillRect(0, 0, width, height);
-
-    this.#drawBackdropGrid(ctx, width, height);
+    this.renderer.render(ctx, width, height, this.state, this.elapsedTime);
 
     switch (this.state) {
       case GAME_STATES.MENU:
@@ -55,27 +55,6 @@ export class Game {
         this.#drawEndState(ctx, width, height, 'PRESSURE OVERLOAD', '#c95b3b');
         break;
     }
-  }
-
-  #drawBackdropGrid(ctx, width, height) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(201, 151, 59, 0.08)';
-    ctx.lineWidth = 1;
-    const step = 48;
-
-    for (let x = 0; x < width; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = 0; y < height; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   #drawMenuBackdrop(ctx, width, height) {
