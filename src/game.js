@@ -1,6 +1,7 @@
 import { Renderer } from './renderer.js';
 import { Reflector } from './entities/reflector.js';
 import { Receiver } from './entities/receiver.js';
+import { SteamVent } from './entities/steam-vent.js';
 import { computeSolarBeam } from './physics.js';
 
 export const GAME_STATES = Object.freeze({
@@ -17,8 +18,19 @@ export class Game {
     this.renderer = new Renderer();
     this.reflector = new Reflector();
     this.receiver = new Receiver();
+    this.vents = [
+      new SteamVent({ id: 1, width: 34, releaseAmount: 20, cooldownDuration: 4.0 }),
+      new SteamVent({ id: 2, width: 40, releaseAmount: 26, cooldownDuration: 5.0 }),
+      new SteamVent({ id: 3, width: 32, releaseAmount: 20, cooldownDuration: 4.0 }),
+    ];
     this.sunPos = { x: 0, y: 0 };
     this.beamState = null;
+
+    this.pressure = 20;
+    this.criticalPressure = 100;
+    this.basePressureRate = 4.5;
+    this.surgePressureRate = 8.5;
+    this.isGeyserSurge = false;
   }
 
   setState(nextState) {
@@ -33,6 +45,11 @@ export class Game {
 
   start() {
     this.receiver.reset();
+    this.pressure = 20;
+    this.isGeyserSurge = false;
+    for (const vent of this.vents) {
+      vent.reset();
+    }
     this.setState(GAME_STATES.PLAYING);
   }
 
@@ -41,10 +58,41 @@ export class Game {
   }
 
   updateLayout(width, height) {
-    this.reflector.setPosition(width * 0.21, height * 0.82 - 50);
+    const floorY = height * 0.82;
+    this.reflector.setPosition(width * 0.21, floorY - 50);
     this.sunPos = { x: width * 0.74, y: height * 0.24 };
-    this.receiver.setPosition(width * 0.79, height * 0.82 - 34 - 110);
+    this.receiver.setPosition(width * 0.79, floorY - 34 - 110);
+
+    this.vents[0].setPosition(width * 0.34, floorY);
+    this.vents[1].setPosition(width * 0.5, floorY - 14);
+    this.vents[2].setPosition(width * 0.63, floorY);
+
     this.#updateBeam();
+  }
+
+  activateVent(index) {
+    if (this.state !== GAME_STATES.PLAYING) {
+      return false;
+    }
+    const vent = this.vents[index];
+    if (!vent) {
+      return false;
+    }
+    const released = vent.activate();
+    if (released > 0) {
+      this.pressure = Math.max(0, this.pressure - released);
+      return true;
+    }
+    return false;
+  }
+
+  activateReadyVent() {
+    for (let i = 0; i < this.vents.length; i++) {
+      if (this.vents[i].isReady) {
+        return this.activateVent(i);
+      }
+    }
+    return false;
   }
 
   #updateBeam() {
@@ -63,6 +111,19 @@ export class Game {
       this.reflector.update(dt, inputDirection);
       this.#updateBeam();
       this.receiver.update(dt, Boolean(this.beamState?.isHit));
+
+      for (const vent of this.vents) {
+        vent.update(dt);
+      }
+
+      // Periodic geyser surge increases pressure buildup rate
+      this.isGeyserSurge = Math.sin(this.elapsedTime * 0.65) > 0.55;
+      const rate = this.isGeyserSurge ? this.surgePressureRate : this.basePressureRate;
+      this.pressure = Math.min(this.criticalPressure, this.pressure + rate * dt);
+
+      if (this.pressure >= this.criticalPressure) {
+        this.setState(GAME_STATES.LOSE);
+      }
     }
   }
 
