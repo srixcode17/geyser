@@ -28,8 +28,31 @@ export class HUD {
     this.#drawLevelPanel(ctx, width, hudData);
     this.#drawPressureGauge(ctx, width, hudData);
     this.#drawSolarObjective(ctx, width, hudData);
+    this.#drawTutorialBanner(ctx, width, hudData);
     this.#drawVentCooldowns(ctx, width, height, hudData);
     this.#drawControlsHint(ctx, width, height);
+  }
+
+  #drawTutorialBanner(ctx, width, { tutorialPrompt }) {
+    if (!tutorialPrompt) {
+      return;
+    }
+    const bannerW = Math.min(540, width - 32);
+    const x = (width - bannerW) / 2;
+    const y = 78;
+
+    ctx.save();
+    ctx.fillStyle = HUD_PALETTE.panelBg;
+    ctx.fillRect(x, y, bannerW, 28);
+    ctx.strokeStyle = HUD_PALETTE.bronze;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, bannerW, 28);
+
+    ctx.fillStyle = HUD_PALETTE.bronzeBright;
+    ctx.font = width < 640 ? '11px Georgia, serif' : '12px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tutorialPrompt, width / 2, y + 18);
+    ctx.restore();
   }
 
   #drawLevelPanel(ctx, width, { levelName, elapsedTime }) {

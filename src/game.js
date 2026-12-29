@@ -36,6 +36,7 @@ export class Game {
     this.basePressureRate = level.pressure.baseRate;
     this.surgePressureRate = level.pressure.surgeRate;
     this.isGeyserSurge = false;
+    this.tutorialStep = 0;
   }
 
   setState(nextState) {
@@ -54,6 +55,7 @@ export class Game {
     this.reflector.angle = this.level.reflector.initialAngle;
     this.pressure = this.level.pressure.initial;
     this.isGeyserSurge = false;
+    this.tutorialStep = 0;
     for (const vent of this.vents) {
       vent.reset();
     }
@@ -98,6 +100,9 @@ export class Game {
     const released = vent.activate();
     if (released > 0) {
       this.pressure = Math.max(0, this.pressure - released);
+      if (this.tutorialStep === 2) {
+        this.tutorialStep = 3;
+      }
       return true;
     }
     return false;
@@ -147,6 +152,35 @@ export class Game {
       if (this.pressure >= this.criticalPressure) {
         this.setState(GAME_STATES.LOSE);
       }
+
+      this.#updateTutorial();
+    }
+  }
+
+  #updateTutorial() {
+    if (
+      this.tutorialStep === 0 &&
+      Math.abs(this.reflector.angle - this.level.reflector.initialAngle) > 0.08
+    ) {
+      this.tutorialStep = 1;
+    } else if (
+      this.tutorialStep === 1 &&
+      (this.beamState?.isHit || (this.beamState?.alignment ?? 0) > 0.75)
+    ) {
+      this.tutorialStep = 2;
+    }
+  }
+
+  getTutorialPrompt() {
+    switch (this.tutorialStep) {
+      case 0:
+        return 'Step 1/4: Tilt the reflector using A / D, Arrow Keys, or Mouse Drag.';
+      case 1:
+        return 'Step 2/4: Aim the glowing amber beam onto the solar receiver tower.';
+      case 2:
+        return 'Step 3/4: Press 1, Space, or click the Steam Vent to release pressure.';
+      default:
+        return 'Step 4/4: Keep the beam on the receiver until it reaches 100% charge.';
     }
   }
 
@@ -172,6 +206,7 @@ export class Game {
         levelName: this.level.name,
         elapsedTime: this.elapsedTime,
         vents: this.vents,
+        tutorialPrompt: this.getTutorialPrompt(),
       });
     }
   }

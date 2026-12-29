@@ -4,6 +4,9 @@ const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 const titleScreen = document.getElementById('title-screen');
 const startButton = document.getElementById('start-button');
+const endScreen = document.getElementById('end-screen');
+const endTitle = document.getElementById('end-title');
+const replayButton = document.getElementById('replay-button');
 
 const game = new Game();
 const keysHeld = new Set();
@@ -12,7 +15,14 @@ let lastTime = 0;
 
 function syncUI() {
   const showMenu = game.state === GAME_STATES.MENU;
+  const showEnd = game.state === GAME_STATES.WIN || game.state === GAME_STATES.LOSE;
   titleScreen.classList.toggle('is-hidden', !showMenu);
+  endScreen.classList.toggle('is-hidden', !showEnd);
+
+  if (showEnd) {
+    endTitle.textContent =
+      game.state === GAME_STATES.WIN ? 'Basin Stabilized' : 'Pressure Overload';
+  }
 }
 
 function resizeCanvas() {
@@ -52,7 +62,11 @@ function gameLoop(timestamp) {
   const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.1) : 0;
   lastTime = timestamp;
 
+  const prevState = game.state;
   game.update(dt, getKeyboardDirection());
+  if (game.state !== prevState) {
+    syncUI();
+  }
   game.render(ctx, canvas.clientWidth, canvas.clientHeight);
 
   requestAnimationFrame(gameLoop);
@@ -110,6 +124,11 @@ window.addEventListener('pointerup', () => {
 });
 
 startButton.addEventListener('click', () => {
+  game.start();
+  syncUI();
+});
+
+replayButton.addEventListener('click', () => {
   game.start();
   syncUI();
 });
