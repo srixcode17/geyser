@@ -64,6 +64,24 @@ export function closestDistancePointToRay(origin, dir, point) {
   };
 }
 
+export function intersectRayRect(origin, dir, rect) {
+  const invX = dir.x !== 0 ? 1 / dir.x : Infinity;
+  const invY = dir.y !== 0 ? 1 / dir.y : Infinity;
+
+  const t1 = (rect.x - origin.x) * invX;
+  const t2 = (rect.x + rect.width - origin.x) * invX;
+  const t3 = (rect.y - origin.y) * invY;
+  const t4 = (rect.y + rect.height - origin.y) * invY;
+
+  const tMin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+  const tMax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+
+  if (tMax < 0 || tMin > tMax) {
+    return null;
+  }
+  return tMin >= 0 ? tMin : tMax;
+}
+
 export function computeSolarBeam({
   sunPos,
   reflectorPos,
@@ -72,6 +90,7 @@ export function computeSolarBeam({
   receiverRadius = 22,
   proximityRadius = 90,
   maxBeamLength = 1600,
+  hazards = [],
 }) {
   const incomingDir = normalize({
     x: reflectorPos.x - sunPos.x,
@@ -81,15 +100,33 @@ export function computeSolarBeam({
   const normal = getReflectorNormal(reflectorAngle);
   const reflectedDir = reflectRay(incomingDir, normal);
 
-  const hitDistance = intersectRayCircle(
+  let hazardDistance = null;
+  for (const rect of hazards) {
+    if (!rect) continue;
+    const d = intersectRayRect(reflectorPos, reflectedDir, rect);
+    if (d !== null && (hazardDistance === null || d < hazardDistance)) {
+      hazardDistance = d;
+    }
+  }
+
+  const receiverDistance = intersectRayCircle(
     reflectorPos,
     reflectedDir,
     receiverPos,
     receiverRadius
   );
 
-  const isHit = hitDistance !== null;
-  const beamLength = isHit ? hitDistance : maxBeamLength;
+  const isBlocked =
+    hazardDistance !== null &&
+    (receiverDistance === null || hazardDistance < receiverDistance);
+
+  const isHit = !isBlocked && receiverDistance !== null;
+  const beamLength = isBlocked
+    ? hazardDistance
+    : isHit
+      ? receiverDistance
+      : maxBeamLength;
+
   const endPos = {
     x: reflectorPos.x + reflectedDir.x * beamLength,
     y: reflectorPos.y + reflectedDir.y * beamLength,
@@ -102,7 +139,9 @@ export function computeSolarBeam({
   );
   const alignment = isHit
     ? 1
-    : Math.max(0, 1 - distance / proximityRadius);
+    : isBlocked
+      ? 0
+      : Math.max(0, 1 - distance / proximityRadius);
 
   return {
     sunPos,
@@ -111,6 +150,7 @@ export function computeSolarBeam({
     reflectedDir,
     endPos,
     isHit,
+    isBlocked,
     alignment,
     distanceToReceiver: distance,
   };

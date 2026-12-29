@@ -3,6 +3,7 @@ import { HUD } from './hud.js';
 import { Reflector } from './entities/reflector.js';
 import { Receiver } from './entities/receiver.js';
 import { SteamVent } from './entities/steam-vent.js';
+import { Geyser } from './entities/geyser.js';
 import { computeSolarBeam } from './physics.js';
 import { LEVEL_1_CALM_BASIN } from './level.js';
 
@@ -28,6 +29,7 @@ export class Game {
       coolRate: level.receiver.coolRate,
     });
     this.vents = level.vents.map((v) => new SteamVent(v));
+    this.geysers = (level.geysers || []).map((g) => new Geyser(g));
     this.sunPos = { x: 0, y: 0 };
     this.beamState = null;
 
@@ -59,6 +61,9 @@ export class Game {
     for (const vent of this.vents) {
       vent.reset();
     }
+    for (const geyser of this.geysers) {
+      geyser.reset();
+    }
     this.setState(GAME_STATES.PLAYING);
   }
 
@@ -84,6 +89,11 @@ export class Game {
     for (let i = 0; i < this.vents.length; i++) {
       const cfg = this.level.vents[i];
       this.vents[i].setPosition(width * cfg.xRatio, floorY + cfg.yOffset);
+    }
+
+    for (let i = 0; i < this.geysers.length; i++) {
+      const cfg = this.level.geysers[i];
+      this.geysers[i].setPosition(width * cfg.xRatio, floorY + cfg.yOffset);
     }
 
     this.#updateBeam();
@@ -118,12 +128,14 @@ export class Game {
   }
 
   #updateBeam() {
+    const hazards = this.geysers.map((g) => g.getHazardBox()).filter(Boolean);
     this.beamState = computeSolarBeam({
       sunPos: this.sunPos,
       reflectorPos: { x: this.reflector.x, y: this.reflector.y },
       reflectorAngle: this.reflector.angle,
       receiverPos: { x: this.receiver.x, y: this.receiver.y },
       receiverRadius: this.receiver.radius,
+      hazards,
     });
   }
 
@@ -136,6 +148,9 @@ export class Game {
 
       for (const vent of this.vents) {
         vent.update(dt);
+      }
+      for (const geyser of this.geysers) {
+        geyser.update(dt);
       }
 
       // Periodic geyser surge increases pressure buildup rate

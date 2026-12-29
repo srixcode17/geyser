@@ -28,6 +28,19 @@ export const LEVEL_1_CALM_BASIN = Object.freeze({
       cooldownDuration: 4.0,
     },
   ],
+  geysers: [
+    {
+      xRatio: 0.42,
+      yOffset: -14,
+      width: 42,
+      plumeHeight: 230,
+      idleDuration: 7.0,
+      warningDuration: 2.5,
+      eruptDuration: 2.5,
+      coolingDuration: 2.0,
+      initialDelay: 0,
+    },
+  ],
   pressure: {
     initial: 12,
     critical: 100,
