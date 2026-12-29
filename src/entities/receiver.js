@@ -34,6 +34,9 @@ export class Receiver {
   }
 
   update(dt, isHit) {
+    if (!Number.isFinite(dt) || dt < 0) {
+      return;
+    }
     if (this.isCompleted) {
       this.energy = this.maxEnergy;
       this.isCharging = false;
@@ -42,7 +45,7 @@ export class Receiver {
 
     if (isHit) {
       this.isCharging = true;
-      this.energy = Math.min(this.maxEnergy, this.energy + this.chargeRate * dt);
+      this.energy = Math.max(0, Math.min(this.maxEnergy, this.energy + this.chargeRate * dt));
       if (this.energy >= this.maxEnergy) {
         this.isCompleted = true;
         this.isCharging = false;
@@ -51,6 +54,6 @@ export class Receiver {
     }
 
     this.isCharging = false;
-    this.energy = Math.max(0, this.energy - this.coolRate * dt);
+    this.energy = Math.max(0, Math.min(this.maxEnergy, this.energy - this.coolRate * dt));
   }
 }

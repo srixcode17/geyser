@@ -206,7 +206,9 @@ export class Game {
 
     for (const ref of this.reflectors) {
       let bestBeam = null;
-      for (const rc of this.receivers) {
+      let hitIndex = -1;
+      for (let i = 0; i < this.receivers.length; i++) {
+        const rc = this.receivers[i];
         const beam = computeSolarBeam({
           sunPos: this.sunPos,
           reflectorPos: { x: ref.x, y: ref.y },
@@ -215,11 +217,17 @@ export class Game {
           receiverRadius: rc.radius,
           hazards,
         });
-        if (!bestBeam || beam.isHit || beam.alignment > bestBeam.alignment) {
+        if (beam.isHit) {
+          bestBeam = beam;
+          hitIndex = i;
+          break;
+        }
+        if (!bestBeam || beam.alignment > bestBeam.alignment) {
           bestBeam = beam;
         }
       }
       if (bestBeam) {
+        bestBeam.hitReceiverIndex = hitIndex;
         this.beamStates.push(bestBeam);
       }
     }
@@ -238,14 +246,10 @@ export class Game {
       }
       this.#updateBeam();
 
-      for (const rc of this.receivers) {
-        const isHit = this.beamStates.some(
-          (b) =>
-            b.isHit &&
-            Math.hypot(b.endPos.x - rc.x, b.endPos.y - rc.y) <= rc.radius + 4
-        );
-        rc.update(dt, isHit);
-        if (rc.isCharging) {
+      for (let i = 0; i < this.receivers.length; i++) {
+        const isHit = this.beamStates.some((b) => b.isHit && b.hitReceiverIndex === i);
+        this.receivers[i].update(dt, isHit);
+        if (this.receivers[i].isCharging) {
           this.audio.playReceiverCharge();
         }
       }
@@ -264,7 +268,11 @@ export class Game {
       // Periodic geyser surge increases pressure buildup rate
       this.isGeyserSurge = Math.sin(this.elapsedTime * 0.65) > 0.55;
       const rate = this.isGeyserSurge ? this.surgePressureRate : this.basePressureRate;
-      this.pressure = Math.min(this.criticalPressure, this.pressure + rate * dt);
+      const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
+      const nextPressure = this.pressure + rate * safeDt;
+      this.pressure = Number.isFinite(nextPressure)
+        ? Math.max(0, Math.min(this.criticalPressure, nextPressure))
+        : 0;
       this.hud.update(dt, this.pressure);
 
       if (this.pressure >= this.criticalPressure * 0.75 && this.pressure < this.criticalPressure) {
