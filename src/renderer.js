@@ -20,6 +20,14 @@ const PALETTE = Object.freeze({
 export class Renderer {
   render(ctx, width, height, state, elapsedTime) {
     this.drawBackground(ctx, width, height, elapsedTime);
+    this.drawEnvironmentObjects(ctx, width, height, elapsedTime);
+  }
+
+  drawEnvironmentObjects(ctx, width, height, elapsedTime) {
+    this.drawGroundPlatforms(ctx, width, height);
+    this.drawSteamVents(ctx, width, height, elapsedTime);
+    this.drawParabolicReflector(ctx, width, height);
+    this.drawSolarReceiver(ctx, width, height, elapsedTime);
   }
 
   drawBackground(ctx, width, height, elapsedTime) {
@@ -93,5 +101,152 @@ export class Renderer {
     haze.addColorStop(1, 'rgba(232, 226, 213, 0.06)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, height * 0.55, width, height * 0.45);
+  }
+
+  drawGroundPlatforms(ctx, width, height) {
+    const floorY = height * 0.82;
+
+    // Main geothermal basin floor
+    ctx.fillStyle = PALETTE.charcoal;
+    ctx.fillRect(0, floorY, width, height - floorY);
+
+    ctx.fillStyle = PALETTE.rockBase;
+    ctx.fillRect(0, floorY, width, 12);
+
+    // Stepped rocky & bronze-trimmed platforms
+    const platforms = [
+      { x: width * 0.1, y: floorY - 22, w: width * 0.22, h: 22 },
+      { x: width * 0.4, y: floorY - 14, w: width * 0.2, h: 14 },
+      { x: width * 0.68, y: floorY - 34, w: width * 0.22, h: 34 },
+    ];
+
+    for (const p of platforms) {
+      ctx.fillStyle = PALETTE.rockBase;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+
+      ctx.fillStyle = PALETTE.rockHighlight;
+      ctx.fillRect(p.x, p.y, p.w, 5);
+
+      ctx.strokeStyle = PALETTE.bronzeDark;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+  }
+
+  drawSteamVents(ctx, width, height, elapsedTime) {
+    const floorY = height * 0.82;
+    const vents = [
+      { x: width * 0.34, y: floorY, w: 34 },
+      { x: width * 0.5, y: floorY - 14, w: 40 },
+      { x: width * 0.63, y: floorY, w: 32 },
+    ];
+
+    for (let i = 0; i < vents.length; i++) {
+      const v = vents[i];
+
+      // Vent rim
+      ctx.fillStyle = PALETTE.bronzeDark;
+      ctx.fillRect(v.x - v.w / 2, v.y - 6, v.w, 8);
+      ctx.fillStyle = PALETTE.amber;
+      ctx.fillRect(v.x - v.w / 2 + 4, v.y - 4, v.w - 8, 3);
+
+      // Subtle rising steam wisps
+      for (let s = 0; s < 3; s++) {
+        const cycle = ((elapsedTime * 0.6 + i * 0.37 + s * 0.33) % 1);
+        const wispY = v.y - 10 - cycle * 55;
+        const wispX = v.x + Math.sin(elapsedTime * 2 + s + i) * 6;
+        const alpha = (1 - cycle) * 0.22;
+
+        ctx.fillStyle = `rgba(232, 226, 213, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(wispX, wispY, 6 + cycle * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  drawParabolicReflector(ctx, width, height) {
+    const baseX = width * 0.21;
+    const baseY = height * 0.82 - 22;
+
+    ctx.save();
+    ctx.translate(baseX, baseY);
+
+    // Pedestal
+    ctx.fillStyle = PALETTE.charcoal;
+    ctx.fillRect(-16, -24, 32, 24);
+    ctx.strokeStyle = PALETTE.bronze;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-16, -24, 32, 24);
+
+    // Pivot & tilted parabolic dish
+    ctx.translate(0, -28);
+    ctx.rotate(-0.45);
+
+    ctx.strokeStyle = PALETTE.bronzeBright;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+
+    ctx.strokeStyle = PALETTE.steamWhite;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 35, Math.PI * 0.22, Math.PI * 0.78);
+    ctx.stroke();
+
+    // Focal strut
+    ctx.strokeStyle = PALETTE.bronzeDark;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 36);
+    ctx.lineTo(0, 10);
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.amber;
+    ctx.beginPath();
+    ctx.arc(0, 10, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+  drawSolarReceiver(ctx, width, height, elapsedTime) {
+    const baseX = width * 0.79;
+    const baseY = height * 0.82 - 34;
+    const towerH = 92;
+
+    ctx.save();
+    ctx.translate(baseX, baseY);
+
+    // Support tower
+    ctx.fillStyle = PALETTE.charcoal;
+    ctx.fillRect(-14, -towerH, 28, towerH);
+    ctx.strokeStyle = PALETTE.bronze;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-14, -towerH, 28, towerH);
+
+    // Collector housing
+    const coreY = -towerH - 18;
+    ctx.fillStyle = PALETTE.bronzeDark;
+    ctx.fillRect(-24, coreY - 16, 48, 32);
+    ctx.strokeStyle = PALETTE.bronzeBright;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-24, coreY - 16, 48, 32);
+
+    // Glowing amber receiver core
+    const glowAlpha = 0.55 + Math.sin(elapsedTime * 2.4) * 0.15;
+    ctx.fillStyle = `rgba(230, 157, 56, ${glowAlpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(0, coreY, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.sunCore;
+    ctx.beginPath();
+    ctx.arc(0, coreY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 }
