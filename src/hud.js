@@ -25,8 +25,39 @@ export class HUD {
   }
 
   render(ctx, width, height, hudData) {
+    this.#drawLevelPanel(ctx, width, hudData);
     this.#drawPressureGauge(ctx, width, hudData);
     this.#drawSolarObjective(ctx, width, hudData);
+    this.#drawVentCooldowns(ctx, width, height, hudData);
+    this.#drawControlsHint(ctx, width, height);
+  }
+
+  #drawLevelPanel(ctx, width, { levelName, elapsedTime }) {
+    const panelW = Math.min(220, Math.max(165, width * 0.22));
+    const panelH = 54;
+    const x = 16;
+    const y = 16;
+
+    const totalSec = Math.floor(elapsedTime || 0);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+
+    ctx.save();
+    ctx.fillStyle = HUD_PALETTE.panelBg;
+    ctx.fillRect(x, y, panelW, panelH);
+    ctx.strokeStyle = HUD_PALETTE.bronze;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, panelW, panelH);
+
+    ctx.fillStyle = HUD_PALETTE.bronzeBright;
+    ctx.font = '700 12px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(levelName || 'Basin I', x + 12, y + 21);
+
+    ctx.fillStyle = HUD_PALETTE.steamWhite;
+    ctx.font = '13px Georgia, serif';
+    ctx.fillText(`Time: ${mins}:${secs}`, x + 12, y + 42);
+    ctx.restore();
   }
 
   #drawPressureGauge(ctx, width, { criticalPressure, isGeyserSurge }) {
@@ -107,6 +138,55 @@ export class HUD {
     ctx.fillStyle = HUD_PALETTE.mutedAsh;
     ctx.font = '12px Georgia, serif';
     ctx.fillText(`Reflector Angle: ${deg}°`, x + 12, y + 51);
+    ctx.restore();
+  }
+
+  #drawVentCooldowns(ctx, width, height, { vents }) {
+    if (!vents || vents.length === 0) {
+      return;
+    }
+    const pillW = 64;
+    const pillH = 26;
+    const gap = 10;
+    const totalW = vents.length * pillW + (vents.length - 1) * gap;
+    const startX = (width - totalW) / 2;
+    const y = height - 64;
+
+    ctx.save();
+    for (let i = 0; i < vents.length; i++) {
+      const v = vents[i];
+      const x = startX + i * (pillW + gap);
+
+      ctx.fillStyle = HUD_PALETTE.panelBg;
+      ctx.fillRect(x, y, pillW, pillH);
+      ctx.strokeStyle = v.isReady ? HUD_PALETTE.amber : '#5c4b3b';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, pillW, pillH);
+
+      if (!v.isReady) {
+        ctx.fillStyle = 'rgba(230, 157, 56, 0.25)';
+        ctx.fillRect(x, y + pillH - 4, pillW * (1 - v.cooldownProgress), 4);
+      }
+
+      ctx.fillStyle = v.isReady ? HUD_PALETTE.steamWhite : HUD_PALETTE.mutedAsh;
+      ctx.font = '700 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      const label = v.isReady ? `V${i + 1} RDY` : `V${i + 1} ${v.cooldownRemaining.toFixed(1)}s`;
+      ctx.fillText(label, x + pillW / 2, y + 17);
+    }
+    ctx.restore();
+  }
+
+  #drawControlsHint(ctx, width, height) {
+    ctx.save();
+    ctx.fillStyle = HUD_PALETTE.mutedAsh;
+    ctx.font = width < 640 ? '11px Georgia, serif' : '12px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      'A / D or Drag: Tilt Reflector   |   1-3 / Space / Click Vent: Release Steam',
+      width / 2,
+      height - 16
+    );
     ctx.restore();
   }
 }
