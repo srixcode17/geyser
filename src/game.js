@@ -58,6 +58,7 @@ export class Game {
     this.surgePressureRate = level.pressure.surgeRate;
     this.isGeyserSurge = false;
     this.tutorialStep = 0;
+    this.loseReason = null;
 
     if (this.lastWidth > 0 && this.lastHeight > 0) {
       this.updateLayout(this.lastWidth, this.lastHeight);
@@ -98,19 +99,24 @@ export class Game {
       this.reflectors[i].angle = initAngle;
     }
     this.activeReflectorIndex = 0;
+    this.elapsedTime = 0;
     this.pressure = this.level.pressure.initial;
+    this.hud.displayedPressure = this.pressure;
     this.isGeyserSurge = false;
     this.tutorialStep = 0;
+    this.loseReason = null;
     for (const vent of this.vents) {
       vent.reset();
     }
     for (const geyser of this.geysers) {
       geyser.reset();
     }
+    this.#updateBeam();
     this.setState(GAME_STATES.PLAYING);
   }
 
   resetToMenu() {
+    this.loadLevel(LEVEL_1_CALM_BASIN);
     this.setState(GAME_STATES.MENU);
   }
 
@@ -254,12 +260,14 @@ export class Game {
       }
 
       if (this.level.timeLimit && this.elapsedTime >= this.level.timeLimit) {
+        this.loseReason = 'time';
         this.audio.playFailure();
         this.setState(GAME_STATES.LOSE);
         return;
       }
 
       if (this.pressure >= this.criticalPressure) {
+        this.loseReason = 'pressure';
         this.audio.playFailure();
         this.setState(GAME_STATES.LOSE);
       }

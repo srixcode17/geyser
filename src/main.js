@@ -24,13 +24,17 @@ function syncUI() {
   endScreen.classList.toggle('is-hidden', !showEnd);
 
   if (showEnd) {
-    endSubtitle.textContent = game.level.name;
-    endTitle.textContent =
-      game.state === GAME_STATES.WIN
-        ? game.level.id === 2
-          ? 'Twin Geyser Stabilized'
-          : 'Basin Stabilized'
-        : 'Pressure Overload';
+    if (game.state === GAME_STATES.WIN) {
+      endSubtitle.textContent = `${game.level.name} — Complete`;
+      endTitle.textContent =
+        game.level.id === 2 ? 'Twin Geyser Stabilized' : 'Basin Stabilized';
+    } else if (game.loseReason === 'time') {
+      endSubtitle.textContent = `${game.level.name} — Timer Expired`;
+      endTitle.textContent = 'Time Expired';
+    } else {
+      endSubtitle.textContent = `${game.level.name} — Critical Redline`;
+      endTitle.textContent = 'Pressure Overload';
+    }
     const hasNext = game.state === GAME_STATES.WIN && game.level.id < LEVELS.length;
     nextLevelButton.classList.toggle('is-hidden', !hasNext);
   }
