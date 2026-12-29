@@ -1,4 +1,5 @@
 import { Renderer } from './renderer.js';
+import { HUD } from './hud.js';
 import { Reflector } from './entities/reflector.js';
 import { Receiver } from './entities/receiver.js';
 import { SteamVent } from './entities/steam-vent.js';
@@ -16,6 +17,7 @@ export class Game {
     this.state = GAME_STATES.MENU;
     this.elapsedTime = 0;
     this.renderer = new Renderer();
+    this.hud = new HUD();
     this.reflector = new Reflector();
     this.receiver = new Receiver();
     this.vents = [
@@ -120,6 +122,7 @@ export class Game {
       this.isGeyserSurge = Math.sin(this.elapsedTime * 0.65) > 0.55;
       const rate = this.isGeyserSurge ? this.surgePressureRate : this.basePressureRate;
       this.pressure = Math.min(this.criticalPressure, this.pressure + rate * dt);
+      this.hud.update(dt, this.pressure);
 
       if (this.pressure >= this.criticalPressure) {
         this.setState(GAME_STATES.LOSE);
@@ -137,13 +140,20 @@ export class Game {
       this.reflector,
       this.beamState,
       this.receiver,
-      this.vents,
-      {
-        pressure: this.pressure,
+      this.vents
+    );
+
+    if (this.state === GAME_STATES.PLAYING) {
+      this.hud.render(ctx, width, height, {
         criticalPressure: this.criticalPressure,
         isGeyserSurge: this.isGeyserSurge,
-      }
-    );
+        receiverProgress: this.receiver.progress,
+        reflectorAngle: this.reflector.angle,
+        levelName: 'Basin I — Lower Geyser',
+        elapsedTime: this.elapsedTime,
+        vents: this.vents,
+      });
+    }
   }
 
     switch (this.state) {

@@ -27,14 +27,10 @@ export class Renderer {
     reflector = null,
     beamState = null,
     receiver = null,
-    vents = null,
-    pressureState = null
+    vents = null
   ) {
     this.drawBackground(ctx, width, height, elapsedTime);
     this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState, receiver, vents);
-    if (pressureState && state === 'PLAYING') {
-      this.drawPressureGauge(ctx, width, pressureState);
-    }
   }
 
   drawEnvironmentObjects(
