@@ -127,11 +127,16 @@ export class HUD {
     const x = (width - gaugeW) / 2;
     const y = 20;
 
+    const isDanger = ratio >= 0.75;
+    const pulse = isDanger ? 0.5 + Math.abs(Math.sin(performance.now() * 0.008)) * 0.5 : 0;
+
     ctx.save();
     ctx.fillStyle = HUD_PALETTE.panelBg;
     ctx.fillRect(x - 10, y - 8, gaugeW + 20, gaugeH + 32);
-    ctx.strokeStyle = HUD_PALETTE.bronze;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isDanger
+      ? `rgba(217, 79, 59, ${(0.55 + pulse * 0.45).toFixed(3)})`
+      : HUD_PALETTE.bronze;
+    ctx.lineWidth = isDanger ? 2.5 : 2;
     ctx.strokeRect(x - 10, y - 8, gaugeW + 20, gaugeH + 32);
 
     const greenW = gaugeW * 0.5;

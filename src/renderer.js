@@ -31,11 +31,12 @@ export class Renderer {
     vents = null,
     geysers = null
   ) {
-    const isAnyErupting = Boolean(geysers && geysers.some((g) => g.isErupting));
+    const eruptingGeyser = geysers ? geysers.find((g) => g.isErupting) : null;
     ctx.save();
-    if (isAnyErupting && state === 'PLAYING') {
-      const shakeX = Math.sin(elapsedTime * 47) * 2.5;
-      const shakeY = Math.cos(elapsedTime * 53) * 2.0;
+    if (eruptingGeyser && state === 'PLAYING') {
+      const decay = Math.max(0.25, 1 - eruptingGeyser.stateTimer / eruptingGeyser.eruptDuration);
+      const shakeX = Math.sin(elapsedTime * 52) * 4.0 * decay;
+      const shakeY = Math.cos(elapsedTime * 61) * 3.0 * decay;
       ctx.translate(shakeX, shakeY);
     }
 
@@ -425,6 +426,24 @@ export class Renderer {
         ctx.textAlign = 'center';
         ctx.fillText('ERUPTION!', g.x, g.y - 28);
       } else if (g.isErupting) {
+        // Ground-level eruption shockwave ring
+        const burstProgress = Math.min(1, g.stateTimer / 0.6);
+        if (burstProgress < 1) {
+          ctx.strokeStyle = `rgba(232, 226, 213, ${((1 - burstProgress) * 0.65).toFixed(3)})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(
+            g.x,
+            g.y - 4,
+            g.width * 0.5 + burstProgress * 36,
+            6 + burstProgress * 8,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.stroke();
+        }
+
         // Tall steam plume blocking beam corridor
         const grad = ctx.createLinearGradient(0, g.y, 0, g.y - g.plumeHeight);
         grad.addColorStop(0, 'rgba(232, 226, 213, 0.78)');
@@ -671,6 +690,24 @@ export class Renderer {
         ctx.textAlign = 'center';
         ctx.fillText('ERUPTION!', g.x, g.y - 28);
       } else if (g.isErupting) {
+        // Ground-level eruption shockwave ring
+        const burstProgress = Math.min(1, g.stateTimer / 0.6);
+        if (burstProgress < 1) {
+          ctx.strokeStyle = `rgba(232, 226, 213, ${((1 - burstProgress) * 0.65).toFixed(3)})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(
+            g.x,
+            g.y - 4,
+            g.width * 0.5 + burstProgress * 36,
+            6 + burstProgress * 8,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.stroke();
+        }
+
         // Tall steam plume blocking beam corridor
         const grad = ctx.createLinearGradient(0, g.y, 0, g.y - g.plumeHeight);
         grad.addColorStop(0, 'rgba(232, 226, 213, 0.78)');
