@@ -18,19 +18,19 @@ const PALETTE = Object.freeze({
 });
 
 export class Renderer {
-  render(ctx, width, height, state, elapsedTime, reflector = null, beamState = null) {
+  render(ctx, width, height, state, elapsedTime, reflector = null, beamState = null, receiver = null) {
     this.drawBackground(ctx, width, height, elapsedTime);
-    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState);
+    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState, receiver);
   }
 
-  drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector = null, beamState = null) {
+  drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector = null, beamState = null, receiver = null) {
     this.drawGroundPlatforms(ctx, width, height);
     this.drawSteamVents(ctx, width, height, elapsedTime);
     if (beamState) {
       this.drawSolarBeams(ctx, beamState);
     }
     this.drawParabolicReflector(ctx, width, height, reflector);
-    this.drawSolarReceiver(ctx, width, height, elapsedTime, beamState);
+    this.drawSolarReceiver(ctx, width, height, elapsedTime, beamState, receiver);
   }
 
   drawBackground(ctx, width, height, elapsedTime) {
@@ -270,7 +270,7 @@ export class Renderer {
   }
 }
 
-  drawSolarReceiver(ctx, width, height, elapsedTime, beamState = null) {
+  drawSolarReceiver(ctx, width, height, elapsedTime, beamState = null, receiver = null) {
     const baseX = width * 0.79;
     const baseY = height * 0.82 - 34;
     const towerH = 92;
@@ -293,30 +293,58 @@ export class Renderer {
     ctx.lineWidth = 2;
     ctx.strokeRect(-24, coreY - 16, 48, 32);
 
-    // Glowing amber receiver core
+    // Glowing amber receiver core & charging feedback
     const alignment = beamState ? beamState.alignment : 0;
     const isHit = beamState ? beamState.isHit : false;
-    const glowAlpha = 0.55 + Math.sin(elapsedTime * 2.4) * 0.15 + alignment * 0.3;
+    const progress = receiver ? receiver.progress : 0;
+    const isCharging = receiver ? receiver.isCharging : false;
+    const isCompleted = receiver ? receiver.isCompleted : false;
+    const chargePulse = isCharging ? Math.sin(elapsedTime * 8) * 0.18 : 0;
+    const glowAlpha = 0.45 + progress * 0.45 + chargePulse;
 
-    if (alignment > 0.05) {
-      ctx.strokeStyle = isHit
-        ? 'rgba(246, 210, 122, 0.9)'
-        : `rgba(230, 157, 56, ${(alignment * 0.75).toFixed(3)})`;
-      ctx.lineWidth = isHit ? 3 : 2;
+    if (alignment > 0.05 || isCompleted) {
+      ctx.strokeStyle = isCompleted
+        ? '#f6d27a'
+        : isHit
+          ? 'rgba(246, 210, 122, 0.9)'
+          : `rgba(230, 157, 56, ${(alignment * 0.75).toFixed(3)})`;
+      ctx.lineWidth = isCompleted || isHit ? 3 : 2;
       ctx.beginPath();
-      ctx.arc(0, coreY, 22 + alignment * 6, 0, Math.PI * 2);
+      ctx.arc(0, coreY, 22 + alignment * 5, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    ctx.fillStyle = `rgba(230, 157, 56, ${Math.min(1, glowAlpha).toFixed(3)})`;
+    // Energy charge progress arc
+    if (progress > 0) {
+      ctx.strokeStyle = isCompleted ? '#fff3cf' : PALETTE.amber;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(
+        0,
+        coreY,
+        29,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * progress
+      );
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = `rgba(230, 157, 56, ${Math.min(1, Math.max(0.2, glowAlpha)).toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(0, coreY, 10, 0, Math.PI * 2);
+    ctx.arc(0, coreY, 10 + progress * 4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = PALETTE.sunCore;
+    ctx.fillStyle = isCompleted ? '#fff3cf' : PALETTE.sunCore;
     ctx.beginPath();
-    ctx.arc(0, coreY, 5, 0, Math.PI * 2);
+    ctx.arc(0, coreY, 5 + progress * 2, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isCompleted) {
+      ctx.fillStyle = '#f6d27a';
+      ctx.font = '700 12px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CHARGED', 0, coreY - 38);
+    }
 
     ctx.restore();
   }
