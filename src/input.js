@@ -41,9 +41,12 @@ export class InputManager {
       this.onMuteToggle?.(muted);
     }
 
-    if (code === 'Escape' && this.game.state !== GAME_STATES.MENU) {
+    if (
+      (code === 'Escape' || code === 'KeyP') &&
+      (this.game.state === GAME_STATES.PLAYING || this.game.state === GAME_STATES.PAUSED)
+    ) {
       this.clearKeys();
-      this.game.resetToMenu();
+      this.game.togglePause();
       this.onStateChange?.();
       return;
     }

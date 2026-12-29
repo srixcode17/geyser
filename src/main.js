@@ -6,6 +6,10 @@ const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 const titleScreen = document.getElementById('title-screen');
 const startButton = document.getElementById('start-button');
+const pauseScreen = document.getElementById('pause-screen');
+const resumeButton = document.getElementById('resume-button');
+const pauseRestartButton = document.getElementById('pause-restart-button');
+const pauseMenuButton = document.getElementById('pause-menu-button');
 const endScreen = document.getElementById('end-screen');
 const endSubtitle = document.getElementById('end-subtitle');
 const endTitle = document.getElementById('end-title');
@@ -28,8 +32,10 @@ const input = new InputManager({
 
 function syncUI() {
   const showMenu = game.state === GAME_STATES.MENU;
+  const showPause = game.state === GAME_STATES.PAUSED;
   const showEnd = game.state === GAME_STATES.WIN || game.state === GAME_STATES.LOSE;
   titleScreen.classList.toggle('is-hidden', !showMenu);
+  pauseScreen.classList.toggle('is-hidden', !showPause);
   endScreen.classList.toggle('is-hidden', !showEnd);
 
   if (showEnd) {
@@ -103,6 +109,21 @@ replayButton.addEventListener('click', () => {
 });
 
 menuButton.addEventListener('click', () => {
+  game.resetToMenu();
+  syncUI();
+});
+
+resumeButton.addEventListener('click', () => {
+  game.resume();
+  syncUI();
+});
+
+pauseRestartButton.addEventListener('click', () => {
+  game.start();
+  syncUI();
+});
+
+pauseMenuButton.addEventListener('click', () => {
   game.resetToMenu();
   syncUI();
 });

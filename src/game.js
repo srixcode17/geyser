@@ -14,6 +14,7 @@ export const WORLD_HEIGHT = 720;
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
+  PAUSED: 'PAUSED',
   WIN: 'WIN',
   LOSE: 'LOSE',
 });
@@ -136,6 +137,26 @@ export class Game {
   resetToMenu() {
     this.loadLevel(LEVEL_1_CALM_BASIN);
     this.setState(GAME_STATES.MENU);
+  }
+
+  pause() {
+    if (this.state === GAME_STATES.PLAYING) {
+      this.setState(GAME_STATES.PAUSED);
+    }
+  }
+
+  resume() {
+    if (this.state === GAME_STATES.PAUSED) {
+      this.setState(GAME_STATES.PLAYING);
+    }
+  }
+
+  togglePause() {
+    if (this.state === GAME_STATES.PLAYING) {
+      this.pause();
+    } else if (this.state === GAME_STATES.PAUSED) {
+      this.resume();
+    }
   }
 
   updateLayout() {
@@ -351,7 +372,7 @@ export class Game {
       this.geysers
     );
 
-    if (this.state === GAME_STATES.PLAYING) {
+    if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
       this.hud.render(ctx, width, height, {
         pressure: this.pressure,
         pressureRate: this.isGeyserSurge ? this.surgePressureRate : this.basePressureRate,
