@@ -10,6 +10,7 @@ const endSubtitle = document.getElementById('end-subtitle');
 const endTitle = document.getElementById('end-title');
 const nextLevelButton = document.getElementById('next-level-button');
 const replayButton = document.getElementById('replay-button');
+const menuButton = document.getElementById('menu-button');
 const muteButton = document.getElementById('mute-button');
 
 const game = new Game();
@@ -99,6 +100,10 @@ window.addEventListener('keydown', (event) => {
     const muted = game.audio.toggleMute();
     muteButton.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
   }
+  if (event.code === 'KeyR' && game.state !== GAME_STATES.MENU) {
+    game.start();
+    syncUI();
+  }
   game.audio.unlock();
   if (game.state === GAME_STATES.PLAYING) {
     if (event.code === 'Tab') {
@@ -174,6 +179,11 @@ nextLevelButton.addEventListener('click', () => {
 
 replayButton.addEventListener('click', () => {
   game.start();
+  syncUI();
+});
+
+menuButton.addEventListener('click', () => {
+  game.resetToMenu();
   syncUI();
 });
 
