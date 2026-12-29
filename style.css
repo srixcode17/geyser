@@ -112,3 +112,24 @@ body {
 .btn-brass:active {
   transform: translateY(0);
 }
+
+.btn-mute {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 10;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--steam-white);
+  background: rgba(20, 17, 15, 0.88);
+  border: 1px solid var(--brass);
+  cursor: pointer;
+}
+
+.btn-mute:hover {
+  border-color: var(--brass-bright);
+}

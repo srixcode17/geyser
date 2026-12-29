@@ -1,5 +1,6 @@
 import { Renderer } from './renderer.js';
 import { HUD } from './hud.js';
+import { AudioManager } from './audio.js';
 import { Reflector } from './entities/reflector.js';
 import { Receiver } from './entities/receiver.js';
 import { SteamVent } from './entities/steam-vent.js';
@@ -20,6 +21,7 @@ export class Game {
     this.elapsedTime = 0;
     this.renderer = new Renderer();
     this.hud = new HUD();
+    this.audio = new AudioManager();
     this.sunPos = { x: 0, y: 0 };
     this.lastWidth = 0;
     this.lastHeight = 0;
@@ -156,6 +158,7 @@ export class Game {
     const released = vent.activate();
     if (released > 0) {
       this.pressure = Math.max(0, this.pressure - released);
+      this.audio.playSteamVent();
       if (this.tutorialStep === 2) {
         this.tutorialStep = 3;
       }
@@ -203,7 +206,11 @@ export class Game {
       this.elapsedTime += dt;
       for (let i = 0; i < this.reflectors.length; i++) {
         const dir = i === this.activeReflectorIndex ? inputDirection : 0;
+        const prevAngle = this.reflectors[i].angle;
         this.reflectors[i].update(dt, dir);
+        if (Math.abs(this.reflectors[i].angle - prevAngle) > 0.002) {
+          this.audio.playReflectorMove();
+        }
       }
       this.#updateBeam();
 
@@ -214,13 +221,20 @@ export class Game {
             Math.hypot(b.endPos.x - rc.x, b.endPos.y - rc.y) <= rc.radius + 4
         );
         rc.update(dt, isHit);
+        if (rc.isCharging) {
+          this.audio.playReceiverCharge();
+        }
       }
 
       for (const vent of this.vents) {
         vent.update(dt);
       }
       for (const geyser of this.geysers) {
+        const wasErupting = geyser.isErupting;
         geyser.update(dt);
+        if (!wasErupting && geyser.isErupting) {
+          this.audio.playGeyserEruption();
+        }
       }
 
       // Periodic geyser surge increases pressure buildup rate
@@ -229,17 +243,24 @@ export class Game {
       this.pressure = Math.min(this.criticalPressure, this.pressure + rate * dt);
       this.hud.update(dt, this.pressure);
 
+      if (this.pressure >= this.criticalPressure * 0.75 && this.pressure < this.criticalPressure) {
+        this.audio.playPressureWarning();
+      }
+
       if (this.receivers.every((rc) => rc.isCompleted)) {
+        this.audio.playVictory();
         this.setState(GAME_STATES.WIN);
         return;
       }
 
       if (this.level.timeLimit && this.elapsedTime >= this.level.timeLimit) {
+        this.audio.playFailure();
         this.setState(GAME_STATES.LOSE);
         return;
       }
 
       if (this.pressure >= this.criticalPressure) {
+        this.audio.playFailure();
         this.setState(GAME_STATES.LOSE);
       }
 
