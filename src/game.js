@@ -1,4 +1,5 @@
 import { Renderer } from './renderer.js';
+import { Reflector } from './entities/reflector.js';
 
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
@@ -12,6 +13,7 @@ export class Game {
     this.state = GAME_STATES.MENU;
     this.elapsedTime = 0;
     this.renderer = new Renderer();
+    this.reflector = new Reflector();
   }
 
   setState(nextState) {
@@ -32,14 +34,19 @@ export class Game {
     this.setState(GAME_STATES.MENU);
   }
 
-  update(dt) {
+  updateLayout(width, height) {
+    this.reflector.setPosition(width * 0.21, height * 0.82 - 50);
+  }
+
+  update(dt, inputDirection = 0) {
     if (this.state === GAME_STATES.PLAYING) {
       this.elapsedTime += dt;
+      this.reflector.update(dt, inputDirection);
     }
   }
 
   render(ctx, width, height) {
-    this.renderer.render(ctx, width, height, this.state, this.elapsedTime);
+    this.renderer.render(ctx, width, height, this.state, this.elapsedTime, this.reflector);
 
     switch (this.state) {
       case GAME_STATES.MENU:

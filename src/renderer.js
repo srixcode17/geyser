@@ -18,15 +18,15 @@ const PALETTE = Object.freeze({
 });
 
 export class Renderer {
-  render(ctx, width, height, state, elapsedTime) {
+  render(ctx, width, height, state, elapsedTime, reflector = null) {
     this.drawBackground(ctx, width, height, elapsedTime);
-    this.drawEnvironmentObjects(ctx, width, height, elapsedTime);
+    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector);
   }
 
-  drawEnvironmentObjects(ctx, width, height, elapsedTime) {
+  drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector = null) {
     this.drawGroundPlatforms(ctx, width, height);
     this.drawSteamVents(ctx, width, height, elapsedTime);
-    this.drawParabolicReflector(ctx, width, height);
+    this.drawParabolicReflector(ctx, width, height, reflector);
     this.drawSolarReceiver(ctx, width, height, elapsedTime);
   }
 
@@ -165,23 +165,34 @@ export class Renderer {
     }
   }
 
-  drawParabolicReflector(ctx, width, height) {
+  drawParabolicReflector(ctx, width, height, reflector = null) {
     const baseX = width * 0.21;
     const baseY = height * 0.82 - 22;
+    const pivotX = reflector ? reflector.x : baseX;
+    const pivotY = reflector ? reflector.y : baseY - 28;
+    const angle = reflector ? reflector.angle : -0.45;
+    const minAngle = reflector ? reflector.minAngle : -1.25;
+    const maxAngle = reflector ? reflector.maxAngle : 0.35;
 
     ctx.save();
-    ctx.translate(baseX, baseY);
 
     // Pedestal
     ctx.fillStyle = PALETTE.charcoal;
-    ctx.fillRect(-16, -24, 32, 24);
+    ctx.fillRect(baseX - 16, baseY - 24, 32, 24);
     ctx.strokeStyle = PALETTE.bronze;
     ctx.lineWidth = 2;
-    ctx.strokeRect(-16, -24, 32, 24);
+    ctx.strokeRect(baseX - 16, baseY - 24, 32, 24);
+
+    // Visual angle indicator arc around pivot
+    ctx.strokeStyle = 'rgba(230, 157, 56, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, 50, minAngle - Math.PI / 2, maxAngle - Math.PI / 2);
+    ctx.stroke();
 
     // Pivot & tilted parabolic dish
-    ctx.translate(0, -28);
-    ctx.rotate(-0.45);
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(angle);
 
     ctx.strokeStyle = PALETTE.bronzeBright;
     ctx.lineWidth = 5;
@@ -208,6 +219,15 @@ export class Renderer {
     ctx.arc(0, 10, 4, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.restore();
+
+    // Angle readout
+    const degrees = Math.round((angle * 180) / Math.PI);
+    ctx.save();
+    ctx.fillStyle = PALETTE.steamWhite;
+    ctx.font = '12px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${degrees}°`, pivotX, baseY + 16);
     ctx.restore();
   }
 }
