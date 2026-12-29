@@ -5,7 +5,7 @@ import { Receiver } from './entities/receiver.js';
 import { SteamVent } from './entities/steam-vent.js';
 import { Geyser } from './entities/geyser.js';
 import { computeSolarBeam } from './physics.js';
-import { LEVEL_1_CALM_BASIN } from './level.js';
+import { LEVEL_1_CALM_BASIN, LEVELS } from './level.js';
 
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
@@ -16,22 +16,34 @@ export const GAME_STATES = Object.freeze({
 
 export class Game {
   constructor(level = LEVEL_1_CALM_BASIN) {
-    this.level = level;
     this.state = GAME_STATES.MENU;
     this.elapsedTime = 0;
     this.renderer = new Renderer();
     this.hud = new HUD();
-    this.reflector = new Reflector({ angle: level.reflector.initialAngle });
-    this.receiver = new Receiver({
-      radius: level.receiver.radius,
-      maxEnergy: level.receiver.maxEnergy,
-      chargeRate: level.receiver.chargeRate,
-      coolRate: level.receiver.coolRate,
-    });
+    this.sunPos = { x: 0, y: 0 };
+    this.lastWidth = 0;
+    this.lastHeight = 0;
+    this.loadLevel(level);
+  }
+
+  loadLevel(level) {
+    this.level = level;
+    this.reflectors = level.reflectors.map(
+      (r) => new Reflector({ angle: r.initialAngle })
+    );
+    this.activeReflectorIndex = 0;
+    this.receivers = level.receivers.map(
+      (rc) =>
+        new Receiver({
+          radius: rc.radius,
+          maxEnergy: rc.maxEnergy,
+          chargeRate: rc.chargeRate,
+          coolRate: rc.coolRate,
+        })
+    );
     this.vents = level.vents.map((v) => new SteamVent(v));
     this.geysers = (level.geysers || []).map((g) => new Geyser(g));
-    this.sunPos = { x: 0, y: 0 };
-    this.beamState = null;
+    this.beamStates = [];
 
     this.pressure = level.pressure.initial;
     this.criticalPressure = level.pressure.critical;
@@ -39,6 +51,24 @@ export class Game {
     this.surgePressureRate = level.pressure.surgeRate;
     this.isGeyserSurge = false;
     this.tutorialStep = 0;
+
+    if (this.lastWidth > 0 && this.lastHeight > 0) {
+      this.updateLayout(this.lastWidth, this.lastHeight);
+    }
+  }
+
+  get reflector() {
+    return this.reflectors[this.activeReflectorIndex] || this.reflectors[0];
+  }
+
+  switchReflector(index = null) {
+    if (this.reflectors.length <= 1) return;
+    if (index !== null && index >= 0 && index < this.reflectors.length) {
+      this.activeReflectorIndex = index;
+    } else {
+      this.activeReflectorIndex =
+        (this.activeReflectorIndex + 1) % this.reflectors.length;
+    }
   }
 
   setState(nextState) {
@@ -52,9 +82,15 @@ export class Game {
   }
 
   start() {
-    this.receiver.reset();
-    this.reflector.setTargetAngle(this.level.reflector.initialAngle);
-    this.reflector.angle = this.level.reflector.initialAngle;
+    for (const rc of this.receivers) {
+      rc.reset();
+    }
+    for (let i = 0; i < this.reflectors.length; i++) {
+      const initAngle = this.level.reflectors[i].initialAngle;
+      this.reflectors[i].setTargetAngle(initAngle);
+      this.reflectors[i].angle = initAngle;
+    }
+    this.activeReflectorIndex = 0;
     this.pressure = this.level.pressure.initial;
     this.isGeyserSurge = false;
     this.tutorialStep = 0;
@@ -72,19 +108,24 @@ export class Game {
   }
 
   updateLayout(width, height) {
+    this.lastWidth = width;
+    this.lastHeight = height;
     const floorY = height * 0.82;
-    this.reflector.setPosition(
-      width * this.level.reflector.xRatio,
-      floorY + this.level.reflector.yOffset
-    );
+
     this.sunPos = {
       x: width * this.level.sun.xRatio,
       y: height * this.level.sun.yRatio,
     };
-    this.receiver.setPosition(
-      width * this.level.receiver.xRatio,
-      floorY + this.level.receiver.yOffset
-    );
+
+    for (let i = 0; i < this.reflectors.length; i++) {
+      const cfg = this.level.reflectors[i];
+      this.reflectors[i].setPosition(width * cfg.xRatio, floorY + cfg.yOffset);
+    }
+
+    for (let i = 0; i < this.receivers.length; i++) {
+      const cfg = this.level.receivers[i];
+      this.receivers[i].setPosition(width * cfg.xRatio, floorY + cfg.yOffset);
+    }
 
     for (let i = 0; i < this.vents.length; i++) {
       const cfg = this.level.vents[i];
@@ -129,22 +170,46 @@ export class Game {
 
   #updateBeam() {
     const hazards = this.geysers.map((g) => g.getHazardBox()).filter(Boolean);
-    this.beamState = computeSolarBeam({
-      sunPos: this.sunPos,
-      reflectorPos: { x: this.reflector.x, y: this.reflector.y },
-      reflectorAngle: this.reflector.angle,
-      receiverPos: { x: this.receiver.x, y: this.receiver.y },
-      receiverRadius: this.receiver.radius,
-      hazards,
-    });
+    this.beamStates = [];
+
+    for (const ref of this.reflectors) {
+      let bestBeam = null;
+      for (const rc of this.receivers) {
+        const beam = computeSolarBeam({
+          sunPos: this.sunPos,
+          reflectorPos: { x: ref.x, y: ref.y },
+          reflectorAngle: ref.angle,
+          receiverPos: { x: rc.x, y: rc.y },
+          receiverRadius: rc.radius,
+          hazards,
+        });
+        if (!bestBeam || beam.isHit || beam.alignment > bestBeam.alignment) {
+          bestBeam = beam;
+        }
+      }
+      if (bestBeam) {
+        this.beamStates.push(bestBeam);
+      }
+    }
   }
 
   update(dt, inputDirection = 0) {
     if (this.state === GAME_STATES.PLAYING) {
       this.elapsedTime += dt;
-      this.reflector.update(dt, inputDirection);
+      for (let i = 0; i < this.reflectors.length; i++) {
+        const dir = i === this.activeReflectorIndex ? inputDirection : 0;
+        this.reflectors[i].update(dt, dir);
+      }
       this.#updateBeam();
-      this.receiver.update(dt, Boolean(this.beamState?.isHit));
+
+      for (const rc of this.receivers) {
+        const isHit = this.beamStates.some(
+          (b) =>
+            b.isHit &&
+            Math.hypot(b.endPos.x - rc.x, b.endPos.y - rc.y) <= rc.radius + 4
+        );
+        rc.update(dt, isHit);
+      }
 
       for (const vent of this.vents) {
         vent.update(dt);
@@ -159,8 +224,13 @@ export class Game {
       this.pressure = Math.min(this.criticalPressure, this.pressure + rate * dt);
       this.hud.update(dt, this.pressure);
 
-      if (this.receiver.isCompleted) {
+      if (this.receivers.every((rc) => rc.isCompleted)) {
         this.setState(GAME_STATES.WIN);
+        return;
+      }
+
+      if (this.level.timeLimit && this.elapsedTime >= this.level.timeLimit) {
+        this.setState(GAME_STATES.LOSE);
         return;
       }
 
@@ -175,12 +245,15 @@ export class Game {
   #updateTutorial() {
     if (
       this.tutorialStep === 0 &&
-      Math.abs(this.reflector.angle - this.level.reflector.initialAngle) > 0.08
+      Math.abs(
+        this.reflector.angle -
+          this.level.reflectors[this.activeReflectorIndex].initialAngle
+      ) > 0.08
     ) {
       this.tutorialStep = 1;
     } else if (
       this.tutorialStep === 1 &&
-      (this.beamState?.isHit || (this.beamState?.alignment ?? 0) > 0.75)
+      this.beamStates.some((b) => b.isHit || b.alignment > 0.75)
     ) {
       this.tutorialStep = 2;
     }
@@ -206,9 +279,10 @@ export class Game {
       height,
       this.state,
       this.elapsedTime,
-      this.reflector,
-      this.beamState,
-      this.receiver,
+      this.reflectors,
+      this.activeReflectorIndex,
+      this.beamStates,
+      this.receivers,
       this.vents,
       this.geysers
     );
@@ -217,12 +291,13 @@ export class Game {
       this.hud.render(ctx, width, height, {
         criticalPressure: this.criticalPressure,
         isGeyserSurge: this.isGeyserSurge,
-        receiverProgress: this.receiver.progress,
+        receivers: this.receivers,
         reflectorAngle: this.reflector.angle,
         levelName: this.level.name,
         elapsedTime: this.elapsedTime,
+        timeLimit: this.level.timeLimit,
         vents: this.vents,
-        tutorialPrompt: this.getTutorialPrompt(),
+        tutorialPrompt: this.level.id === 1 ? this.getTutorialPrompt() : null,
       });
     }
   }

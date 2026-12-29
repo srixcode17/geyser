@@ -24,9 +24,10 @@ export class Renderer {
     height,
     state,
     elapsedTime,
-    reflector = null,
-    beamState = null,
-    receiver = null,
+    reflectors = [],
+    activeReflectorIndex = 0,
+    beamStates = [],
+    receivers = [],
     vents = null,
     geysers = null
   ) {
@@ -44,9 +45,10 @@ export class Renderer {
       width,
       height,
       elapsedTime,
-      reflector,
-      beamState,
-      receiver,
+      reflectors,
+      activeReflectorIndex,
+      beamStates,
+      receivers,
       vents,
       geysers
     );
@@ -58,9 +60,10 @@ export class Renderer {
     width,
     height,
     elapsedTime,
-    reflector = null,
-    beamState = null,
-    receiver = null,
+    reflectors = [],
+    activeReflectorIndex = 0,
+    beamStates = [],
+    receivers = [],
     vents = null,
     geysers = null
   ) {
@@ -69,11 +72,21 @@ export class Renderer {
     if (geysers) {
       this.drawGeysers(ctx, elapsedTime, geysers);
     }
-    if (beamState) {
-      this.drawSolarBeams(ctx, beamState);
+    for (const beam of beamStates) {
+      this.drawSolarBeams(ctx, beam);
     }
-    this.drawParabolicReflector(ctx, width, height, reflector);
-    this.drawSolarReceiver(ctx, width, height, elapsedTime, beamState, receiver);
+    const refList = reflectors.length ? reflectors : [null];
+    for (let i = 0; i < refList.length; i++) {
+      this.drawParabolicReflector(ctx, width, height, refList[i], i === activeReflectorIndex);
+    }
+    const recList = receivers.length ? receivers : [null];
+    for (let i = 0; i < recList.length; i++) {
+      const rc = recList[i];
+      const beam = beamStates.find(
+        (b) => rc && b.isHit && Math.hypot(b.endPos.x - rc.x, b.endPos.y - rc.y) <= rc.radius + 4
+      ) || null;
+      this.drawSolarReceiver(ctx, width, height, elapsedTime, beam, rc);
+    }
   }
 
   drawBackground(ctx, width, height, elapsedTime) {
@@ -219,11 +232,11 @@ export class Renderer {
     }
   }
 
-  drawParabolicReflector(ctx, width, height, reflector = null) {
-    const baseX = width * 0.21;
-    const baseY = height * 0.82 - 22;
-    const pivotX = reflector ? reflector.x : baseX;
-    const pivotY = reflector ? reflector.y : baseY - 28;
+  drawParabolicReflector(ctx, width, height, reflector = null, isActive = true) {
+    const pivotX = reflector ? reflector.x : width * 0.21;
+    const pivotY = reflector ? reflector.y : height * 0.82 - 50;
+    const baseX = pivotX;
+    const baseY = pivotY + 28;
     const angle = reflector ? reflector.angle : -0.45;
     const minAngle = reflector ? reflector.minAngle : -1.25;
     const maxAngle = reflector ? reflector.maxAngle : 0.35;
@@ -238,8 +251,8 @@ export class Renderer {
     ctx.strokeRect(baseX - 16, baseY - 24, 32, 24);
 
     // Visual angle indicator arc around pivot
-    ctx.strokeStyle = 'rgba(230, 157, 56, 0.28)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isActive ? 'rgba(230, 157, 56, 0.48)' : 'rgba(230, 157, 56, 0.16)';
+    ctx.lineWidth = isActive ? 2.5 : 1.5;
     ctx.beginPath();
     ctx.arc(pivotX, pivotY, 50, minAngle - Math.PI / 2, maxAngle - Math.PI / 2);
     ctx.stroke();
@@ -425,8 +438,10 @@ export class Renderer {
 }
 
   drawSolarReceiver(ctx, width, height, elapsedTime, beamState = null, receiver = null) {
-    const baseX = width * 0.79;
-    const baseY = height * 0.82 - 34;
+    const coreX = receiver ? receiver.x : width * 0.79;
+    const coreYPos = receiver ? receiver.y : height * 0.82 - 34 - 110;
+    const baseX = coreX;
+    const baseY = coreYPos + 110;
     const towerH = 92;
 
     ctx.save();
