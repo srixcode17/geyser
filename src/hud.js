@@ -31,6 +31,40 @@ export class HUD {
     this.#drawTutorialBanner(ctx, width, hudData);
     this.#drawVentCooldowns(ctx, width, height, hudData);
     this.#drawControlsHint(ctx, width, height);
+    if (hudData.debugMode) {
+      this.#drawDebugOverlay(ctx, hudData);
+    }
+  }
+
+  #drawDebugOverlay(ctx, { pressure, pressureRate, isGeyserSurge, receivers = [], vents = [], geysers = [], reflectorAngle }) {
+    const lines = [
+      `DEBUG [F3 / ~]`,
+      `Pressure: ${pressure.toFixed(1)} (+${pressureRate.toFixed(1)}/s) Surge:${isGeyserSurge}`,
+      `Reflector: ${(reflectorAngle * 180 / Math.PI).toFixed(1)}deg`,
+      ...receivers.map((r, i) => `R${i + 1}: ${r.energy.toFixed(1)}/${r.maxEnergy} (${r.isCharging ? 'CHG' : 'COOL'})`),
+      ...vents.map((v, i) => `V${i + 1}: ${v.isReady ? 'READY' : v.cooldownRemaining.toFixed(1) + 's'}`),
+      ...geysers.map((g, i) => `G${i + 1}: ${g.state} (${g.stateTimer.toFixed(1)}s)`),
+    ];
+
+    const x = 16;
+    const y = 80;
+    const w = 250;
+    const h = 14 + lines.length * 16;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 10, 10, 0.85)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#5bb86b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.fillStyle = '#a8e6b4';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'left';
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], x + 8, y + 16 + i * 16);
+    }
+    ctx.restore();
   }
 
   #drawTutorialBanner(ctx, width, { tutorialPrompt }) {

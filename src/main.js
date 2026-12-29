@@ -86,6 +86,10 @@ window.addEventListener('keydown', (event) => {
   if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
     keysHeld.add(event.code);
   }
+  if (event.code === 'F3' || event.code === 'Backquote') {
+    event.preventDefault();
+    game.toggleDebug();
+  }
   if (game.state === GAME_STATES.PLAYING) {
     if (event.code === 'Tab') {
       event.preventDefault();

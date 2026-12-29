@@ -23,7 +23,12 @@ export class Game {
     this.sunPos = { x: 0, y: 0 };
     this.lastWidth = 0;
     this.lastHeight = 0;
+    this.debugMode = false;
     this.loadLevel(level);
+  }
+
+  toggleDebug() {
+    this.debugMode = !this.debugMode;
   }
 
   loadLevel(level) {
@@ -289,6 +294,8 @@ export class Game {
 
     if (this.state === GAME_STATES.PLAYING) {
       this.hud.render(ctx, width, height, {
+        pressure: this.pressure,
+        pressureRate: this.isGeyserSurge ? this.surgePressureRate : this.basePressureRate,
         criticalPressure: this.criticalPressure,
         isGeyserSurge: this.isGeyserSurge,
         receivers: this.receivers,
@@ -297,6 +304,8 @@ export class Game {
         elapsedTime: this.elapsedTime,
         timeLimit: this.level.timeLimit,
         vents: this.vents,
+        geysers: this.geysers,
+        debugMode: this.debugMode,
         tutorialPrompt: this.level.id === 1 ? this.getTutorialPrompt() : null,
       });
     }
