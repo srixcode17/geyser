@@ -60,7 +60,6 @@ function resizeCanvas() {
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  game.updateLayout(width, height);
 }
 
 function gameLoop(timestamp) {

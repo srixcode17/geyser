@@ -125,10 +125,14 @@ export class InputManager {
 
   #toCanvasCoords(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: clientX - rect.left,
-      y: clientY - rect.top,
-    };
+    const screenX = clientX - rect.left;
+    const screenY = clientY - rect.top;
+    return this.game.screenToWorld(
+      screenX,
+      screenY,
+      this.canvas.clientWidth,
+      this.canvas.clientHeight
+    );
   }
 
   #bindEvents() {

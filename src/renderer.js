@@ -20,8 +20,11 @@ const PALETTE = Object.freeze({
 export class Renderer {
   render(
     ctx,
-    width,
-    height,
+    viewportWidth,
+    viewportHeight,
+    worldWidth,
+    worldHeight,
+    transform,
     state,
     elapsedTime,
     reflectors = [],
@@ -31,8 +34,14 @@ export class Renderer {
     vents = null,
     geysers = null
   ) {
+    ctx.fillStyle = '#12100e';
+    ctx.fillRect(0, 0, viewportWidth, viewportHeight);
+
     const eruptingGeyser = geysers ? geysers.find((g) => g.isErupting) : null;
     ctx.save();
+    ctx.translate(transform.offsetX, transform.offsetY);
+    ctx.scale(transform.scale, transform.scale);
+
     if (eruptingGeyser && state === 'PLAYING') {
       const decay = Math.max(0.25, 1 - eruptingGeyser.stateTimer / eruptingGeyser.eruptDuration);
       const shakeX = Math.sin(elapsedTime * 52) * 4.0 * decay;
@@ -40,11 +49,11 @@ export class Renderer {
       ctx.translate(shakeX, shakeY);
     }
 
-    this.drawBackground(ctx, width, height, elapsedTime);
+    this.drawBackground(ctx, worldWidth, worldHeight, elapsedTime);
     this.drawEnvironmentObjects(
       ctx,
-      width,
-      height,
+      worldWidth,
+      worldHeight,
       elapsedTime,
       reflectors,
       activeReflectorIndex,

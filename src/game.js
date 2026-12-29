@@ -8,6 +8,9 @@ import { Geyser } from './entities/geyser.js';
 import { computeSolarBeam } from './physics.js';
 import { LEVEL_1_CALM_BASIN, LEVELS } from './level.js';
 
+export const WORLD_WIDTH = 1280;
+export const WORLD_HEIGHT = 720;
+
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
@@ -23,10 +26,27 @@ export class Game {
     this.hud = new HUD();
     this.audio = new AudioManager();
     this.sunPos = { x: 0, y: 0 };
-    this.lastWidth = 0;
-    this.lastHeight = 0;
     this.debugMode = false;
     this.loadLevel(level);
+    this.updateLayout();
+  }
+
+  getViewportTransform(canvasWidth, canvasHeight) {
+    const scale = Math.min(canvasWidth / WORLD_WIDTH, canvasHeight / WORLD_HEIGHT);
+    const offsetX = (canvasWidth - WORLD_WIDTH * scale) / 2;
+    const offsetY = (canvasHeight - WORLD_HEIGHT * scale) / 2;
+    return { scale, offsetX, offsetY };
+  }
+
+  screenToWorld(screenX, screenY, canvasWidth, canvasHeight) {
+    const { scale, offsetX, offsetY } = this.getViewportTransform(
+      canvasWidth,
+      canvasHeight
+    );
+    return {
+      x: (screenX - offsetX) / scale,
+      y: (screenY - offsetY) / scale,
+    };
   }
 
   toggleDebug() {
@@ -60,9 +80,7 @@ export class Game {
     this.tutorialStep = 0;
     this.loseReason = null;
 
-    if (this.lastWidth > 0 && this.lastHeight > 0) {
-      this.updateLayout(this.lastWidth, this.lastHeight);
-    }
+    this.updateLayout();
   }
 
   get reflector() {
@@ -120,9 +138,9 @@ export class Game {
     this.setState(GAME_STATES.MENU);
   }
 
-  updateLayout(width, height) {
-    this.lastWidth = width;
-    this.lastHeight = height;
+  updateLayout() {
+    const width = WORLD_WIDTH;
+    const height = WORLD_HEIGHT;
     const floorY = height * 0.82;
 
     this.sunPos = {
@@ -307,10 +325,14 @@ export class Game {
   }
 
   render(ctx, width, height) {
+    const transform = this.getViewportTransform(width, height);
     this.renderer.render(
       ctx,
       width,
       height,
+      WORLD_WIDTH,
+      WORLD_HEIGHT,
+      transform,
       this.state,
       this.elapsedTime,
       this.reflectors,
