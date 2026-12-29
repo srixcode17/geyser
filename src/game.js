@@ -1,5 +1,6 @@
 import { Renderer } from './renderer.js';
 import { Reflector } from './entities/reflector.js';
+import { computeSolarBeam } from './physics.js';
 
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
@@ -14,6 +15,9 @@ export class Game {
     this.elapsedTime = 0;
     this.renderer = new Renderer();
     this.reflector = new Reflector();
+    this.sunPos = { x: 0, y: 0 };
+    this.receiverPos = { x: 0, y: 0 };
+    this.beamState = null;
   }
 
   setState(nextState) {
@@ -36,17 +40,38 @@ export class Game {
 
   updateLayout(width, height) {
     this.reflector.setPosition(width * 0.21, height * 0.82 - 50);
+    this.sunPos = { x: width * 0.74, y: height * 0.24 };
+    this.receiverPos = { x: width * 0.79, y: height * 0.82 - 34 - 110 };
+    this.#updateBeam();
+  }
+
+  #updateBeam() {
+    this.beamState = computeSolarBeam({
+      sunPos: this.sunPos,
+      reflectorPos: { x: this.reflector.x, y: this.reflector.y },
+      reflectorAngle: this.reflector.angle,
+      receiverPos: this.receiverPos,
+    });
   }
 
   update(dt, inputDirection = 0) {
     if (this.state === GAME_STATES.PLAYING) {
       this.elapsedTime += dt;
       this.reflector.update(dt, inputDirection);
+      this.#updateBeam();
     }
   }
 
   render(ctx, width, height) {
-    this.renderer.render(ctx, width, height, this.state, this.elapsedTime, this.reflector);
+    this.renderer.render(
+      ctx,
+      width,
+      height,
+      this.state,
+      this.elapsedTime,
+      this.reflector,
+      this.beamState
+    );
 
     switch (this.state) {
       case GAME_STATES.MENU:

@@ -18,16 +18,19 @@ const PALETTE = Object.freeze({
 });
 
 export class Renderer {
-  render(ctx, width, height, state, elapsedTime, reflector = null) {
+  render(ctx, width, height, state, elapsedTime, reflector = null, beamState = null) {
     this.drawBackground(ctx, width, height, elapsedTime);
-    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector);
+    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState);
   }
 
-  drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector = null) {
+  drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector = null, beamState = null) {
     this.drawGroundPlatforms(ctx, width, height);
     this.drawSteamVents(ctx, width, height, elapsedTime);
+    if (beamState) {
+      this.drawSolarBeams(ctx, beamState);
+    }
     this.drawParabolicReflector(ctx, width, height, reflector);
-    this.drawSolarReceiver(ctx, width, height, elapsedTime);
+    this.drawSolarReceiver(ctx, width, height, elapsedTime, beamState);
   }
 
   drawBackground(ctx, width, height, elapsedTime) {
@@ -230,9 +233,44 @@ export class Renderer {
     ctx.fillText(`${degrees}°`, pivotX, baseY + 16);
     ctx.restore();
   }
+
+  drawSolarBeams(ctx, beamState) {
+    const { sunPos, reflectorPos, endPos, isHit } = beamState;
+
+    ctx.save();
+
+    // Incoming sunbeam
+    ctx.strokeStyle = 'rgba(246, 210, 122, 0.28)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sunPos.x, sunPos.y);
+    ctx.lineTo(reflectorPos.x, reflectorPos.y);
+    ctx.stroke();
+
+    // Reflected beam outer amber glow
+    ctx.shadowColor = '#e69d38';
+    ctx.shadowBlur = isHit ? 18 : 12;
+    ctx.strokeStyle = isHit ? 'rgba(246, 210, 122, 0.85)' : 'rgba(230, 157, 56, 0.65)';
+    ctx.lineWidth = isHit ? 6 : 4;
+    ctx.beginPath();
+    ctx.moveTo(reflectorPos.x, reflectorPos.y);
+    ctx.lineTo(endPos.x, endPos.y);
+    ctx.stroke();
+
+    // Reflected beam inner bright core
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff3cf';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(reflectorPos.x, reflectorPos.y);
+    ctx.lineTo(endPos.x, endPos.y);
+    ctx.stroke();
+
+    ctx.restore();
+  }
 }
 
-  drawSolarReceiver(ctx, width, height, elapsedTime) {
+  drawSolarReceiver(ctx, width, height, elapsedTime, beamState = null) {
     const baseX = width * 0.79;
     const baseY = height * 0.82 - 34;
     const towerH = 92;
@@ -256,8 +294,21 @@ export class Renderer {
     ctx.strokeRect(-24, coreY - 16, 48, 32);
 
     // Glowing amber receiver core
-    const glowAlpha = 0.55 + Math.sin(elapsedTime * 2.4) * 0.15;
-    ctx.fillStyle = `rgba(230, 157, 56, ${glowAlpha.toFixed(3)})`;
+    const alignment = beamState ? beamState.alignment : 0;
+    const isHit = beamState ? beamState.isHit : false;
+    const glowAlpha = 0.55 + Math.sin(elapsedTime * 2.4) * 0.15 + alignment * 0.3;
+
+    if (alignment > 0.05) {
+      ctx.strokeStyle = isHit
+        ? 'rgba(246, 210, 122, 0.9)'
+        : `rgba(230, 157, 56, ${(alignment * 0.75).toFixed(3)})`;
+      ctx.lineWidth = isHit ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(0, coreY, 22 + alignment * 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = `rgba(230, 157, 56, ${Math.min(1, glowAlpha).toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(0, coreY, 10, 0, Math.PI * 2);
     ctx.fill();
@@ -266,6 +317,41 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(0, coreY, 5, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
+  }
+
+  drawSolarBeams(ctx, beamState) {
+    const { sunPos, reflectorPos, endPos, isHit } = beamState;
+
+    ctx.save();
+
+    // Incoming sunbeam
+    ctx.strokeStyle = 'rgba(246, 210, 122, 0.28)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sunPos.x, sunPos.y);
+    ctx.lineTo(reflectorPos.x, reflectorPos.y);
+    ctx.stroke();
+
+    // Reflected beam outer amber glow
+    ctx.shadowColor = '#e69d38';
+    ctx.shadowBlur = isHit ? 18 : 12;
+    ctx.strokeStyle = isHit ? 'rgba(246, 210, 122, 0.85)' : 'rgba(230, 157, 56, 0.65)';
+    ctx.lineWidth = isHit ? 6 : 4;
+    ctx.beginPath();
+    ctx.moveTo(reflectorPos.x, reflectorPos.y);
+    ctx.lineTo(endPos.x, endPos.y);
+    ctx.stroke();
+
+    // Reflected beam inner bright core
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff3cf';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(reflectorPos.x, reflectorPos.y);
+    ctx.lineTo(endPos.x, endPos.y);
+    ctx.stroke();
 
     ctx.restore();
   }
