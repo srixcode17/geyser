@@ -209,7 +209,8 @@ export class Game {
       this.reflector,
       this.beamState,
       this.receiver,
-      this.vents
+      this.vents,
+      this.geysers
     );
 
     if (this.state === GAME_STATES.PLAYING) {

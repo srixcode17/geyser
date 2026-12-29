@@ -27,10 +27,30 @@ export class Renderer {
     reflector = null,
     beamState = null,
     receiver = null,
-    vents = null
+    vents = null,
+    geysers = null
   ) {
+    const isAnyErupting = Boolean(geysers && geysers.some((g) => g.isErupting));
+    ctx.save();
+    if (isAnyErupting && state === 'PLAYING') {
+      const shakeX = Math.sin(elapsedTime * 47) * 2.5;
+      const shakeY = Math.cos(elapsedTime * 53) * 2.0;
+      ctx.translate(shakeX, shakeY);
+    }
+
     this.drawBackground(ctx, width, height, elapsedTime);
-    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState, receiver, vents);
+    this.drawEnvironmentObjects(
+      ctx,
+      width,
+      height,
+      elapsedTime,
+      reflector,
+      beamState,
+      receiver,
+      vents,
+      geysers
+    );
+    ctx.restore();
   }
 
   drawEnvironmentObjects(
@@ -41,10 +61,14 @@ export class Renderer {
     reflector = null,
     beamState = null,
     receiver = null,
-    vents = null
+    vents = null,
+    geysers = null
   ) {
     this.drawGroundPlatforms(ctx, width, height);
     this.drawSteamVents(ctx, width, height, elapsedTime, vents);
+    if (geysers) {
+      this.drawGeysers(ctx, elapsedTime, geysers);
+    }
     if (beamState) {
       this.drawSolarBeams(ctx, beamState);
     }
@@ -350,6 +374,54 @@ export class Renderer {
 
     ctx.restore();
   }
+
+  drawGeysers(ctx, elapsedTime, geysers) {
+    for (const g of geysers) {
+      ctx.save();
+
+      // Fissure base
+      ctx.fillStyle = PALETTE.charcoal;
+      ctx.fillRect(g.x - g.width / 2, g.y - 6, g.width, 8);
+      ctx.strokeStyle = g.isWarning ? '#ff6b57' : PALETTE.bronzeDark;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(g.x - g.width / 2, g.y - 6, g.width, 8);
+
+      if (g.isWarning) {
+        const pulse = 0.4 + Math.abs(Math.sin(elapsedTime * 8)) * 0.5;
+        ctx.fillStyle = `rgba(217, 79, 59, ${pulse.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y - 10, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff9d7a';
+        ctx.font = '700 11px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ERUPTION!', g.x, g.y - 28);
+      } else if (g.isErupting) {
+        // Tall steam plume blocking beam corridor
+        const grad = ctx.createLinearGradient(0, g.y, 0, g.y - g.plumeHeight);
+        grad.addColorStop(0, 'rgba(232, 226, 213, 0.78)');
+        grad.addColorStop(0.7, 'rgba(232, 226, 213, 0.45)');
+        grad.addColorStop(1, 'rgba(232, 226, 213, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(g.x - g.width * 0.42, g.y - g.plumeHeight, g.width * 0.84, g.plumeHeight);
+
+        // Rising steam particles
+        for (let i = 0; i < 10; i++) {
+          const cycle = (elapsedTime * 1.8 + i * 0.1) % 1;
+          const py = g.y - cycle * g.plumeHeight;
+          const px = g.x + Math.sin(elapsedTime * 9 + i * 1.7) * (g.width * 0.32);
+          const alpha = (1 - cycle) * 0.65;
+          ctx.fillStyle = `rgba(232, 226, 213, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 8 + cycle * 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
 }
 
   drawSolarReceiver(ctx, width, height, elapsedTime, beamState = null, receiver = null) {
@@ -519,5 +591,53 @@ export class Renderer {
     );
 
     ctx.restore();
+  }
+
+  drawGeysers(ctx, elapsedTime, geysers) {
+    for (const g of geysers) {
+      ctx.save();
+
+      // Fissure base
+      ctx.fillStyle = PALETTE.charcoal;
+      ctx.fillRect(g.x - g.width / 2, g.y - 6, g.width, 8);
+      ctx.strokeStyle = g.isWarning ? '#ff6b57' : PALETTE.bronzeDark;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(g.x - g.width / 2, g.y - 6, g.width, 8);
+
+      if (g.isWarning) {
+        const pulse = 0.4 + Math.abs(Math.sin(elapsedTime * 8)) * 0.5;
+        ctx.fillStyle = `rgba(217, 79, 59, ${pulse.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y - 10, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff9d7a';
+        ctx.font = '700 11px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ERUPTION!', g.x, g.y - 28);
+      } else if (g.isErupting) {
+        // Tall steam plume blocking beam corridor
+        const grad = ctx.createLinearGradient(0, g.y, 0, g.y - g.plumeHeight);
+        grad.addColorStop(0, 'rgba(232, 226, 213, 0.78)');
+        grad.addColorStop(0.7, 'rgba(232, 226, 213, 0.45)');
+        grad.addColorStop(1, 'rgba(232, 226, 213, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(g.x - g.width * 0.42, g.y - g.plumeHeight, g.width * 0.84, g.plumeHeight);
+
+        // Rising steam particles
+        for (let i = 0; i < 10; i++) {
+          const cycle = (elapsedTime * 1.8 + i * 0.1) % 1;
+          const py = g.y - cycle * g.plumeHeight;
+          const px = g.x + Math.sin(elapsedTime * 9 + i * 1.7) * (g.width * 0.32);
+          const alpha = (1 - cycle) * 0.65;
+          ctx.fillStyle = `rgba(232, 226, 213, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 8 + cycle * 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
   }
 }
