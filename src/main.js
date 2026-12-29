@@ -1,11 +1,14 @@
 import { Game, GAME_STATES } from './game.js';
+import { LEVELS } from './level.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 const titleScreen = document.getElementById('title-screen');
 const startButton = document.getElementById('start-button');
 const endScreen = document.getElementById('end-screen');
+const endSubtitle = document.getElementById('end-subtitle');
 const endTitle = document.getElementById('end-title');
+const nextLevelButton = document.getElementById('next-level-button');
 const replayButton = document.getElementById('replay-button');
 
 const game = new Game();
@@ -20,8 +23,15 @@ function syncUI() {
   endScreen.classList.toggle('is-hidden', !showEnd);
 
   if (showEnd) {
+    endSubtitle.textContent = game.level.name;
     endTitle.textContent =
-      game.state === GAME_STATES.WIN ? 'Basin Stabilized' : 'Pressure Overload';
+      game.state === GAME_STATES.WIN
+        ? game.level.id === 2
+          ? 'Twin Geyser Stabilized'
+          : 'Basin Stabilized'
+        : 'Pressure Overload';
+    const hasNext = game.state === GAME_STATES.WIN && game.level.id < LEVELS.length;
+    nextLevelButton.classList.toggle('is-hidden', !hasNext);
   }
 }
 
@@ -77,6 +87,10 @@ window.addEventListener('keydown', (event) => {
     keysHeld.add(event.code);
   }
   if (game.state === GAME_STATES.PLAYING) {
+    if (event.code === 'Tab') {
+      event.preventDefault();
+      game.switchReflector();
+    }
     if (event.code === 'Digit1') game.activateVent(0);
     if (event.code === 'Digit2') game.activateVent(1);
     if (event.code === 'Digit3') game.activateVent(2);
@@ -126,6 +140,15 @@ window.addEventListener('pointerup', () => {
 startButton.addEventListener('click', () => {
   game.start();
   syncUI();
+});
+
+nextLevelButton.addEventListener('click', () => {
+  const nextIndex = LEVELS.findIndex((l) => l.id === game.level.id) + 1;
+  if (nextIndex < LEVELS.length) {
+    game.loadLevel(LEVELS[nextIndex]);
+    game.start();
+    syncUI();
+  }
 });
 
 replayButton.addEventListener('click', () => {

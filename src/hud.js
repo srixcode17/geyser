@@ -55,15 +55,18 @@ export class HUD {
     ctx.restore();
   }
 
-  #drawLevelPanel(ctx, width, { levelName, elapsedTime }) {
-    const panelW = Math.min(220, Math.max(165, width * 0.22));
+  #drawLevelPanel(ctx, width, { levelName, elapsedTime, timeLimit }) {
+    const panelW = Math.min(240, Math.max(175, width * 0.24));
     const panelH = 54;
     const x = 16;
     const y = 16;
 
-    const totalSec = Math.floor(elapsedTime || 0);
-    const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
-    const secs = String(totalSec % 60).padStart(2, '0');
+    const displaySec = timeLimit
+      ? Math.max(0, Math.ceil(timeLimit - (elapsedTime || 0)))
+      : Math.floor(elapsedTime || 0);
+    const mins = String(Math.floor(displaySec / 60)).padStart(2, '0');
+    const secs = String(displaySec % 60).padStart(2, '0');
+    const timeLabel = timeLimit ? `Remaining: ${mins}:${secs}` : `Time: ${mins}:${secs}`;
 
     ctx.save();
     ctx.fillStyle = HUD_PALETTE.panelBg;
@@ -77,9 +80,9 @@ export class HUD {
     ctx.textAlign = 'left';
     ctx.fillText(levelName || 'Basin I', x + 12, y + 21);
 
-    ctx.fillStyle = HUD_PALETTE.steamWhite;
+    ctx.fillStyle = timeLimit && displaySec <= 15 ? HUD_PALETTE.red : HUD_PALETTE.steamWhite;
     ctx.font = '13px Georgia, serif';
-    ctx.fillText(`Time: ${mins}:${secs}`, x + 12, y + 42);
+    ctx.fillText(timeLabel, x + 12, y + 42);
     ctx.restore();
   }
 
@@ -131,12 +134,12 @@ export class HUD {
     ctx.restore();
   }
 
-  #drawSolarObjective(ctx, width, { receiverProgress, reflectorAngle }) {
-    const panelW = Math.min(220, Math.max(170, width * 0.22));
-    const panelH = 62;
+  #drawSolarObjective(ctx, width, { receivers = [], reflectorAngle }) {
+    const list = receivers.length ? receivers : [{ progress: 0 }];
+    const panelW = Math.min(230, Math.max(175, width * 0.23));
+    const panelH = 42 + list.length * 22;
     const x = width - panelW - 16;
     const y = 16;
-    const pct = Math.round(receiverProgress * 100);
     const deg = Math.round((reflectorAngle * 180) / Math.PI);
 
     ctx.save();
@@ -146,21 +149,27 @@ export class HUD {
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, panelW, panelH);
 
-    ctx.fillStyle = HUD_PALETTE.steamWhite;
-    ctx.font = '700 12px Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`SOLAR CHARGE: ${pct}%`, x + 12, y + 20);
-
-    // Progress bar
     const barW = panelW - 24;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(x + 12, y + 27, barW, 8);
-    ctx.fillStyle = pct >= 100 ? '#f6d27a' : HUD_PALETTE.amber;
-    ctx.fillRect(x + 12, y + 27, barW * Math.min(1, receiverProgress), 8);
+    for (let i = 0; i < list.length; i++) {
+      const progress = list[i].progress || 0;
+      const pct = Math.round(progress * 100);
+      const rowY = y + 18 + i * 22;
+
+      ctx.fillStyle = HUD_PALETTE.steamWhite;
+      ctx.font = '700 11px Georgia, serif';
+      ctx.textAlign = 'left';
+      const label = list.length > 1 ? `RECEIVER ${i + 1}: ${pct}%` : `SOLAR CHARGE: ${pct}%`;
+      ctx.fillText(label, x + 12, rowY);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(x + 12, rowY + 4, barW, 6);
+      ctx.fillStyle = pct >= 100 ? '#f6d27a' : HUD_PALETTE.amber;
+      ctx.fillRect(x + 12, rowY + 4, barW * Math.min(1, progress), 6);
+    }
 
     ctx.fillStyle = HUD_PALETTE.mutedAsh;
     ctx.font = '12px Georgia, serif';
-    ctx.fillText(`Reflector Angle: ${deg}°`, x + 12, y + 51);
+    ctx.fillText(`Reflector Angle: ${deg}°`, x + 12, y + panelH - 10);
     ctx.restore();
   }
 
@@ -206,7 +215,7 @@ export class HUD {
     ctx.font = width < 640 ? '11px Georgia, serif' : '12px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillText(
-      'A / D or Drag: Tilt Reflector   |   1-3 / Space / Click Vent: Release Steam',
+      'A/D or Drag: Tilt   |   Tab: Switch Reflector   |   1-3 / Space / Click Vent: Release Steam',
       width / 2,
       height - 16
     );
