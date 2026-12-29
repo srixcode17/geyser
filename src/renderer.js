@@ -18,14 +18,37 @@ const PALETTE = Object.freeze({
 });
 
 export class Renderer {
-  render(ctx, width, height, state, elapsedTime, reflector = null, beamState = null, receiver = null) {
+  render(
+    ctx,
+    width,
+    height,
+    state,
+    elapsedTime,
+    reflector = null,
+    beamState = null,
+    receiver = null,
+    vents = null,
+    pressureState = null
+  ) {
     this.drawBackground(ctx, width, height, elapsedTime);
-    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState, receiver);
+    this.drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector, beamState, receiver, vents);
+    if (pressureState && state === 'PLAYING') {
+      this.drawPressureGauge(ctx, width, pressureState);
+    }
   }
 
-  drawEnvironmentObjects(ctx, width, height, elapsedTime, reflector = null, beamState = null, receiver = null) {
+  drawEnvironmentObjects(
+    ctx,
+    width,
+    height,
+    elapsedTime,
+    reflector = null,
+    beamState = null,
+    receiver = null,
+    vents = null
+  ) {
     this.drawGroundPlatforms(ctx, width, height);
-    this.drawSteamVents(ctx, width, height, elapsedTime);
+    this.drawSteamVents(ctx, width, height, elapsedTime, vents);
     if (beamState) {
       this.drawSolarBeams(ctx, beamState);
     }
@@ -136,29 +159,37 @@ export class Renderer {
     }
   }
 
-  drawSteamVents(ctx, width, height, elapsedTime) {
+  drawSteamVents(ctx, width, height, elapsedTime, vents = null) {
     const floorY = height * 0.82;
-    const vents = [
-      { x: width * 0.34, y: floorY, w: 34 },
-      { x: width * 0.5, y: floorY - 14, w: 40 },
-      { x: width * 0.63, y: floorY, w: 32 },
+    const ventList = vents || [
+      { x: width * 0.34, y: floorY, width: 34, isReady: true, cooldownProgress: 0, burstTimer: 0 },
+      { x: width * 0.5, y: floorY - 14, width: 40, isReady: true, cooldownProgress: 0, burstTimer: 0 },
+      { x: width * 0.63, y: floorY, width: 32, isReady: true, cooldownProgress: 0, burstTimer: 0 },
     ];
 
-    for (let i = 0; i < vents.length; i++) {
-      const v = vents[i];
+    for (let i = 0; i < ventList.length; i++) {
+      const v = ventList[i];
+      const w = v.width || 34;
 
       // Vent rim
       ctx.fillStyle = PALETTE.bronzeDark;
-      ctx.fillRect(v.x - v.w / 2, v.y - 6, v.w, 8);
-      ctx.fillStyle = PALETTE.amber;
-      ctx.fillRect(v.x - v.w / 2 + 4, v.y - 4, v.w - 8, 3);
+      ctx.fillRect(v.x - w / 2, v.y - 6, w, 8);
+      ctx.fillStyle = v.isReady ? PALETTE.amber : '#5c4b3b';
+      ctx.fillRect(v.x - w / 2 + 4, v.y - 4, w - 8, 3);
 
-      // Subtle rising steam wisps
-      for (let s = 0; s < 3; s++) {
-        const cycle = ((elapsedTime * 0.6 + i * 0.37 + s * 0.33) % 1);
-        const wispY = v.y - 10 - cycle * 55;
+      // Keybind badge
+      ctx.fillStyle = v.isReady ? PALETTE.steamWhite : '#7a7064';
+      ctx.font = '700 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`[${i + 1}]`, v.x, v.y + 16);
+
+      // Steam wisps (stronger during active vent burst)
+      const wispCount = v.burstTimer > 0 ? 6 : 3;
+      for (let s = 0; s < wispCount; s++) {
+        const cycle = (elapsedTime * (v.burstTimer > 0 ? 1.4 : 0.6) + i * 0.37 + s * (1 / wispCount)) % 1;
+        const wispY = v.y - 10 - cycle * (v.burstTimer > 0 ? 95 : 55);
         const wispX = v.x + Math.sin(elapsedTime * 2 + s + i) * 6;
-        const alpha = (1 - cycle) * 0.22;
+        const alpha = (1 - cycle) * (v.burstTimer > 0 ? 0.48 : 0.22);
 
         ctx.fillStyle = `rgba(232, 226, 213, ${alpha.toFixed(3)})`;
         ctx.beginPath();
@@ -265,6 +296,61 @@ export class Renderer {
     ctx.moveTo(reflectorPos.x, reflectorPos.y);
     ctx.lineTo(endPos.x, endPos.y);
     ctx.stroke();
+
+    ctx.restore();
+  }
+
+  drawPressureGauge(ctx, width, pressureState) {
+    const { pressure, criticalPressure, isGeyserSurge } = pressureState;
+    const ratio = Math.max(0, Math.min(1, pressure / criticalPressure));
+    const gaugeW = Math.min(340, width * 0.45);
+    const gaugeH = 18;
+    const x = (width - gaugeW) / 2;
+    const y = 24;
+
+    ctx.save();
+
+    // Frame
+    ctx.fillStyle = 'rgba(23, 20, 18, 0.88)';
+    ctx.fillRect(x - 8, y - 8, gaugeW + 16, gaugeH + 34);
+    ctx.strokeStyle = PALETTE.bronze;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 8, y - 8, gaugeW + 16, gaugeH + 34);
+
+    // Green, Amber, Red pressure zones
+    const greenW = gaugeW * 0.5;
+    const amberW = gaugeW * 0.3;
+    const redW = gaugeW * 0.2;
+
+    ctx.fillStyle = 'rgba(72, 148, 86, 0.35)';
+    ctx.fillRect(x, y, greenW, gaugeH);
+    ctx.fillStyle = 'rgba(230, 157, 56, 0.35)';
+    ctx.fillRect(x + greenW, y, amberW, gaugeH);
+    ctx.fillStyle = 'rgba(201, 75, 59, 0.42)';
+    ctx.fillRect(x + greenW + amberW, y, redW, gaugeH);
+
+    // Active pressure fill
+    ctx.fillStyle = ratio < 0.5 ? '#5bb86b' : ratio < 0.8 ? PALETTE.amber : '#d94f3b';
+    ctx.fillRect(x, y, gaugeW * ratio, gaugeH);
+
+    // Critical redline marker
+    ctx.strokeStyle = '#ff6b57';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + gaugeW, y - 3);
+    ctx.lineTo(x + gaugeW, y + gaugeH + 3);
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = PALETTE.steamWhite;
+    ctx.font = '700 12px Georgia, serif';
+    ctx.textAlign = 'center';
+    const surgeTag = isGeyserSurge ? ' — GEYSER SURGE' : '';
+    ctx.fillText(
+      `STEAM PRESSURE: ${Math.round(pressure)} / ${criticalPressure}${surgeTag}`,
+      width / 2,
+      y + gaugeH + 18
+    );
 
     ctx.restore();
   }
@@ -380,6 +466,61 @@ export class Renderer {
     ctx.moveTo(reflectorPos.x, reflectorPos.y);
     ctx.lineTo(endPos.x, endPos.y);
     ctx.stroke();
+
+    ctx.restore();
+  }
+
+  drawPressureGauge(ctx, width, pressureState) {
+    const { pressure, criticalPressure, isGeyserSurge } = pressureState;
+    const ratio = Math.max(0, Math.min(1, pressure / criticalPressure));
+    const gaugeW = Math.min(340, width * 0.45);
+    const gaugeH = 18;
+    const x = (width - gaugeW) / 2;
+    const y = 24;
+
+    ctx.save();
+
+    // Frame
+    ctx.fillStyle = 'rgba(23, 20, 18, 0.88)';
+    ctx.fillRect(x - 8, y - 8, gaugeW + 16, gaugeH + 34);
+    ctx.strokeStyle = PALETTE.bronze;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 8, y - 8, gaugeW + 16, gaugeH + 34);
+
+    // Green, Amber, Red pressure zones
+    const greenW = gaugeW * 0.5;
+    const amberW = gaugeW * 0.3;
+    const redW = gaugeW * 0.2;
+
+    ctx.fillStyle = 'rgba(72, 148, 86, 0.35)';
+    ctx.fillRect(x, y, greenW, gaugeH);
+    ctx.fillStyle = 'rgba(230, 157, 56, 0.35)';
+    ctx.fillRect(x + greenW, y, amberW, gaugeH);
+    ctx.fillStyle = 'rgba(201, 75, 59, 0.42)';
+    ctx.fillRect(x + greenW + amberW, y, redW, gaugeH);
+
+    // Active pressure fill
+    ctx.fillStyle = ratio < 0.5 ? '#5bb86b' : ratio < 0.8 ? PALETTE.amber : '#d94f3b';
+    ctx.fillRect(x, y, gaugeW * ratio, gaugeH);
+
+    // Critical redline marker
+    ctx.strokeStyle = '#ff6b57';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + gaugeW, y - 3);
+    ctx.lineTo(x + gaugeW, y + gaugeH + 3);
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = PALETTE.steamWhite;
+    ctx.font = '700 12px Georgia, serif';
+    ctx.textAlign = 'center';
+    const surgeTag = isGeyserSurge ? ' — GEYSER SURGE' : '';
+    ctx.fillText(
+      `STEAM PRESSURE: ${Math.round(pressure)} / ${criticalPressure}${surgeTag}`,
+      width / 2,
+      y + gaugeH + 18
+    );
 
     ctx.restore();
   }

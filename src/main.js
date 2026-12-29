@@ -62,6 +62,15 @@ window.addEventListener('keydown', (event) => {
   if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
     keysHeld.add(event.code);
   }
+  if (game.state === GAME_STATES.PLAYING) {
+    if (event.code === 'Digit1') game.activateVent(0);
+    if (event.code === 'Digit2') game.activateVent(1);
+    if (event.code === 'Digit3') game.activateVent(2);
+    if (event.code === 'Space') {
+      event.preventDefault();
+      game.activateReadyVent();
+    }
+  }
 });
 
 window.addEventListener('keyup', (event) => {
@@ -72,6 +81,19 @@ canvas.addEventListener('pointerdown', (event) => {
   if (game.state !== GAME_STATES.PLAYING) {
     return;
   }
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+
+  // Check if player clicked a steam vent
+  for (let i = 0; i < game.vents.length; i++) {
+    const v = game.vents[i];
+    if (Math.abs(x - v.x) <= v.width * 0.8 && Math.abs(y - v.y) <= 26) {
+      game.activateVent(i);
+      return;
+    }
+  }
+
   isPointerDragging = true;
   aimReflectorAtPointer(event.clientX, event.clientY);
 });

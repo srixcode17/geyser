@@ -136,7 +136,13 @@ export class Game {
       this.elapsedTime,
       this.reflector,
       this.beamState,
-      this.receiver
+      this.receiver,
+      this.vents,
+      {
+        pressure: this.pressure,
+        criticalPressure: this.criticalPressure,
+        isGeyserSurge: this.isGeyserSurge,
+      }
     );
   }
 
