@@ -4,6 +4,7 @@ import { Reflector } from './entities/reflector.js';
 import { Receiver } from './entities/receiver.js';
 import { SteamVent } from './entities/steam-vent.js';
 import { computeSolarBeam } from './physics.js';
+import { LEVEL_1_CALM_BASIN } from './level.js';
 
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
@@ -13,25 +14,27 @@ export const GAME_STATES = Object.freeze({
 });
 
 export class Game {
-  constructor() {
+  constructor(level = LEVEL_1_CALM_BASIN) {
+    this.level = level;
     this.state = GAME_STATES.MENU;
     this.elapsedTime = 0;
     this.renderer = new Renderer();
     this.hud = new HUD();
-    this.reflector = new Reflector();
-    this.receiver = new Receiver();
-    this.vents = [
-      new SteamVent({ id: 1, width: 34, releaseAmount: 20, cooldownDuration: 4.0 }),
-      new SteamVent({ id: 2, width: 40, releaseAmount: 26, cooldownDuration: 5.0 }),
-      new SteamVent({ id: 3, width: 32, releaseAmount: 20, cooldownDuration: 4.0 }),
-    ];
+    this.reflector = new Reflector({ angle: level.reflector.initialAngle });
+    this.receiver = new Receiver({
+      radius: level.receiver.radius,
+      maxEnergy: level.receiver.maxEnergy,
+      chargeRate: level.receiver.chargeRate,
+      coolRate: level.receiver.coolRate,
+    });
+    this.vents = level.vents.map((v) => new SteamVent(v));
     this.sunPos = { x: 0, y: 0 };
     this.beamState = null;
 
-    this.pressure = 20;
-    this.criticalPressure = 100;
-    this.basePressureRate = 4.5;
-    this.surgePressureRate = 8.5;
+    this.pressure = level.pressure.initial;
+    this.criticalPressure = level.pressure.critical;
+    this.basePressureRate = level.pressure.baseRate;
+    this.surgePressureRate = level.pressure.surgeRate;
     this.isGeyserSurge = false;
   }
 
@@ -47,7 +50,9 @@ export class Game {
 
   start() {
     this.receiver.reset();
-    this.pressure = 20;
+    this.reflector.setTargetAngle(this.level.reflector.initialAngle);
+    this.reflector.angle = this.level.reflector.initialAngle;
+    this.pressure = this.level.pressure.initial;
     this.isGeyserSurge = false;
     for (const vent of this.vents) {
       vent.reset();
@@ -61,13 +66,23 @@ export class Game {
 
   updateLayout(width, height) {
     const floorY = height * 0.82;
-    this.reflector.setPosition(width * 0.21, floorY - 50);
-    this.sunPos = { x: width * 0.74, y: height * 0.24 };
-    this.receiver.setPosition(width * 0.79, floorY - 34 - 110);
+    this.reflector.setPosition(
+      width * this.level.reflector.xRatio,
+      floorY + this.level.reflector.yOffset
+    );
+    this.sunPos = {
+      x: width * this.level.sun.xRatio,
+      y: height * this.level.sun.yRatio,
+    };
+    this.receiver.setPosition(
+      width * this.level.receiver.xRatio,
+      floorY + this.level.receiver.yOffset
+    );
 
-    this.vents[0].setPosition(width * 0.34, floorY);
-    this.vents[1].setPosition(width * 0.5, floorY - 14);
-    this.vents[2].setPosition(width * 0.63, floorY);
+    for (let i = 0; i < this.vents.length; i++) {
+      const cfg = this.level.vents[i];
+      this.vents[i].setPosition(width * cfg.xRatio, floorY + cfg.yOffset);
+    }
 
     this.#updateBeam();
   }
@@ -124,6 +139,11 @@ export class Game {
       this.pressure = Math.min(this.criticalPressure, this.pressure + rate * dt);
       this.hud.update(dt, this.pressure);
 
+      if (this.receiver.isCompleted) {
+        this.setState(GAME_STATES.WIN);
+        return;
+      }
+
       if (this.pressure >= this.criticalPressure) {
         this.setState(GAME_STATES.LOSE);
       }
@@ -149,7 +169,7 @@ export class Game {
         isGeyserSurge: this.isGeyserSurge,
         receiverProgress: this.receiver.progress,
         reflectorAngle: this.reflector.angle,
-        levelName: 'Basin I — Lower Geyser',
+        levelName: this.level.name,
         elapsedTime: this.elapsedTime,
         vents: this.vents,
       });
