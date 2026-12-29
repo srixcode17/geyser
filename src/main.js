@@ -1,5 +1,6 @@
 import { Game, GAME_STATES } from './game.js';
 import { LEVELS } from './level.js';
+import { InputManager } from './input.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
@@ -14,9 +15,16 @@ const menuButton = document.getElementById('menu-button');
 const muteButton = document.getElementById('mute-button');
 
 const game = new Game();
-const keysHeld = new Set();
-let isPointerDragging = false;
 let lastTime = 0;
+
+const input = new InputManager({
+  canvas,
+  game,
+  onStateChange: syncUI,
+  onMuteToggle: (muted) => {
+    muteButton.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+  },
+});
 
 function syncUI() {
   const showMenu = game.state === GAME_STATES.MENU;
@@ -55,31 +63,12 @@ function resizeCanvas() {
   game.updateLayout(width, height);
 }
 
-function getKeyboardDirection() {
-  const left = keysHeld.has('KeyA') || keysHeld.has('ArrowLeft');
-  const right = keysHeld.has('KeyD') || keysHeld.has('ArrowRight');
-  return (right ? 1 : 0) - (left ? 1 : 0);
-}
-
-function aimReflectorAtPointer(clientX, clientY) {
-  if (game.state !== GAME_STATES.PLAYING) {
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  const x = clientX - rect.left;
-  const y = clientY - rect.top;
-  const dx = x - game.reflector.x;
-  const dy = y - game.reflector.y;
-  const angle = Math.atan2(dy, dx) + Math.PI / 2;
-  game.reflector.setTargetAngle(angle);
-}
-
 function gameLoop(timestamp) {
   const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.1) : 0;
   lastTime = timestamp;
 
   const prevState = game.state;
-  game.update(dt, getKeyboardDirection());
+  game.update(dt, input.getReflectorDirection());
   if (game.state !== prevState) {
     syncUI();
   }
@@ -87,74 +76,6 @@ function gameLoop(timestamp) {
 
   requestAnimationFrame(gameLoop);
 }
-
-window.addEventListener('keydown', (event) => {
-  if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
-    keysHeld.add(event.code);
-  }
-  if (event.code === 'F3' || event.code === 'Backquote') {
-    event.preventDefault();
-    game.toggleDebug();
-  }
-  if (event.code === 'KeyM') {
-    const muted = game.audio.toggleMute();
-    muteButton.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
-  }
-  if (event.code === 'KeyR' && game.state !== GAME_STATES.MENU) {
-    game.start();
-    syncUI();
-  }
-  game.audio.unlock();
-  if (game.state === GAME_STATES.PLAYING) {
-    if (event.code === 'Tab') {
-      event.preventDefault();
-      game.switchReflector();
-    }
-    if (event.code === 'Digit1') game.activateVent(0);
-    if (event.code === 'Digit2') game.activateVent(1);
-    if (event.code === 'Digit3') game.activateVent(2);
-    if (event.code === 'Space') {
-      event.preventDefault();
-      game.activateReadyVent();
-    }
-  }
-});
-
-window.addEventListener('keyup', (event) => {
-  keysHeld.delete(event.code);
-});
-
-canvas.addEventListener('pointerdown', (event) => {
-  if (game.state !== GAME_STATES.PLAYING) {
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
-
-  // Check if player clicked a steam vent
-  for (let i = 0; i < game.vents.length; i++) {
-    const v = game.vents[i];
-    if (Math.abs(x - v.x) <= v.width * 0.8 && Math.abs(y - v.y) <= 26) {
-      game.activateVent(i);
-      return;
-    }
-  }
-
-  isPointerDragging = true;
-  aimReflectorAtPointer(event.clientX, event.clientY);
-});
-
-window.addEventListener('pointermove', (event) => {
-  if (!isPointerDragging) {
-    return;
-  }
-  aimReflectorAtPointer(event.clientX, event.clientY);
-});
-
-window.addEventListener('pointerup', () => {
-  isPointerDragging = false;
-});
 
 startButton.addEventListener('click', () => {
   game.audio.unlock();

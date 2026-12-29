@@ -296,13 +296,13 @@ export class Renderer {
 
     ctx.restore();
 
-    // Angle readout
+    // Angle readout & active reflector badge
     const degrees = Math.round((angle * 180) / Math.PI);
     ctx.save();
-    ctx.fillStyle = PALETTE.steamWhite;
-    ctx.font = '12px Georgia, serif';
+    ctx.fillStyle = isActive ? PALETTE.brassBright : PALETTE.steamWhite;
+    ctx.font = isActive ? '700 12px Georgia, serif' : '12px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${degrees}°`, pivotX, baseY + 16);
+    ctx.fillText(isActive ? `▶ ${degrees}°` : `${degrees}°`, pivotX, baseY + 16);
     ctx.restore();
   }
 
@@ -468,7 +468,6 @@ export class Renderer {
       ctx.restore();
     }
   }
-}
 
   drawSolarReceiver(ctx, width, height, elapsedTime, beamState = null, receiver = null) {
     const coreX = receiver ? receiver.x : width * 0.79;

@@ -340,22 +340,6 @@ export class Game {
     }
   }
 
-    switch (this.state) {
-      case GAME_STATES.MENU:
-        this.#drawMenuBackdrop(ctx, width, height);
-        break;
-      case GAME_STATES.PLAYING:
-        this.#drawPlayingPlaceholder(ctx, width, height);
-        break;
-      case GAME_STATES.WIN:
-        this.#drawEndState(ctx, width, height, 'BASIN STABILIZED', '#e6b85c');
-        break;
-      case GAME_STATES.LOSE:
-        this.#drawEndState(ctx, width, height, 'PRESSURE OVERLOAD', '#c95b3b');
-        break;
-    }
-  }
-
   #drawMenuBackdrop(ctx, width, height) {
     ctx.save();
     ctx.strokeStyle = 'rgba(201, 151, 59, 0.2)';
