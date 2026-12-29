@@ -251,8 +251,15 @@ export class Renderer {
     ctx.strokeRect(baseX - 16, baseY - 24, 32, 24);
 
     // Visual angle indicator arc around pivot
-    ctx.strokeStyle = isActive ? 'rgba(230, 157, 56, 0.48)' : 'rgba(230, 157, 56, 0.16)';
-    ctx.lineWidth = isActive ? 2.5 : 1.5;
+    const isMoving = reflector
+      ? Math.abs(reflector.targetAngle - reflector.angle) > 0.01
+      : false;
+    ctx.strokeStyle = isMoving
+      ? 'rgba(246, 210, 122, 0.78)'
+      : isActive
+        ? 'rgba(230, 157, 56, 0.48)'
+        : 'rgba(230, 157, 56, 0.16)';
+    ctx.lineWidth = isMoving ? 3 : isActive ? 2.5 : 1.5;
     ctx.beginPath();
     ctx.arc(pivotX, pivotY, 50, minAngle - Math.PI / 2, maxAngle - Math.PI / 2);
     ctx.stroke();
@@ -303,9 +310,16 @@ export class Renderer {
 
     ctx.save();
 
-    // Incoming sunbeam
-    ctx.strokeStyle = 'rgba(246, 210, 122, 0.28)';
-    ctx.lineWidth = 4;
+    // Incoming sunbeam with subtle glow
+    ctx.strokeStyle = 'rgba(246, 210, 122, 0.14)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(sunPos.x, sunPos.y);
+    ctx.lineTo(reflectorPos.x, reflectorPos.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(246, 210, 122, 0.32)';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(sunPos.x, sunPos.y);
     ctx.lineTo(reflectorPos.x, reflectorPos.y);
@@ -509,10 +523,29 @@ export class Renderer {
     ctx.fill();
 
     if (isCompleted) {
+      const ringCycle = (elapsedTime * 0.9) % 1;
+      ctx.strokeStyle = `rgba(246, 210, 122, ${((1 - ringCycle) * 0.7).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, coreY, 24 + ringCycle * 18, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.fillStyle = '#f6d27a';
       ctx.font = '700 12px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.fillText('CHARGED', 0, coreY - 38);
+    } else if (isCharging) {
+      // Limited-count charging sparks (6 sparks)
+      for (let i = 0; i < 6; i++) {
+        const angle = elapsedTime * 4.5 + (i * Math.PI * 2) / 6;
+        const dist = 16 + ((elapsedTime * 22 + i * 7) % 12);
+        const sx = Math.cos(angle) * dist;
+        const sy = coreY + Math.sin(angle) * dist;
+        ctx.fillStyle = '#fff3cf';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -523,9 +556,16 @@ export class Renderer {
 
     ctx.save();
 
-    // Incoming sunbeam
-    ctx.strokeStyle = 'rgba(246, 210, 122, 0.28)';
-    ctx.lineWidth = 4;
+    // Incoming sunbeam with subtle glow
+    ctx.strokeStyle = 'rgba(246, 210, 122, 0.14)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(sunPos.x, sunPos.y);
+    ctx.lineTo(reflectorPos.x, reflectorPos.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(246, 210, 122, 0.32)';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(sunPos.x, sunPos.y);
     ctx.lineTo(reflectorPos.x, reflectorPos.y);
